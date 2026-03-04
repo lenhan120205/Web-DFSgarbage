@@ -4,7 +4,9 @@ import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
 
 class SmartMap extends StatefulWidget {
-  const SmartMap({super.key});
+  final void Function(String binId)? onNavigateToControl;
+
+  const SmartMap({super.key, this.onNavigateToControl});
 
   @override
   State<SmartMap> createState() => _SmartMapState();
@@ -63,6 +65,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final bins = MockData.bins;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
     final selectedBin = selectedBinId != null
         ? bins.where((b) => b.id == selectedBinId).firstOrNull
         : null;
@@ -74,311 +78,395 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
         border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Map area
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final mapWidth = constraints.maxWidth;
-                final mapHeight = constraints.maxHeight;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final mapWidth = constraints.maxWidth;
+          // Map chiếm hết chiều cao available, tối thiểu 300
+          final mapHeight = constraints.maxHeight > 0
+              ? constraints.maxHeight
+              : (isMobile ? 400.0 : 500.0);
 
-                return Container(
-                  color: cs.surfaceContainerHighest,
-                  child: Stack(
-                    children: [
-                      // Background placeholder
-                      Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+          return SizedBox(
+            width: mapWidth,
+            height: mapHeight,
+            child: Stack(
+              children: [
+                // ── Map background ──
+                Positioned.fill(
+                  child: Container(
+                    color: cs.surfaceContainerHighest,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.map_outlined,
+                              size: isMobile ? 48 : 64,
+                              color: cs.onSurface.withValues(alpha: 0.15)),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Bản Đồ Thông Minh Thành Phố Đà Nẵng',
+                            style: TextStyle(
+                              fontSize: isMobile ? 12 : 14,
+                              color: cs.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Trực quan hóa vị trí tương tác',
+                            style: TextStyle(
+                              fontSize: isMobile ? 10 : 12,
+                              color: cs.onSurface.withValues(alpha: 0.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // ── Bin markers with ripple ──
+                ...bins.map((bin) {
+                  final isInactive = bin.status == 'inactive';
+                  final statusColor = _getStatusColor(bin.status);
+                  final markerSize = isMobile ? 36.0 : 48.0;
+                  final dotSize = isMobile ? 28.0 : 36.0;
+                  final innerDot = isMobile ? 6.0 : 8.0;
+
+                  return Positioned(
+                    left: bin.posLeft * mapWidth - markerSize / 2,
+                    top: bin.posTop * mapHeight - markerSize / 2,
+                    child: GestureDetector(
+                      onTap: () => setState(() => selectedBinId = bin.id),
+                      child: SizedBox(
+                        width: markerSize,
+                        height: markerSize,
+                        child: Stack(
+                          alignment: Alignment.center,
                           children: [
-                            Icon(Icons.map_outlined, size: 64,
-                                color: cs.onSurface.withValues(alpha: 0.15)),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Bản Đồ Thông Minh Thành Phố Đà Nẵng',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: cs.onSurface.withValues(alpha: 0.5),
+                            // Ripple animation
+                            if (!isInactive)
+                              AnimatedBuilder(
+                                animation: _rippleAnimation,
+                                builder: (context, child) {
+                                  return Container(
+                                    width: markerSize *
+                                        (0.6 + _rippleAnimation.value * 0.4),
+                                    height: markerSize *
+                                        (0.6 + _rippleAnimation.value * 0.4),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: statusColor.withValues(
+                                            alpha: 0.4 *
+                                                (1 -
+                                                    _rippleAnimation.value)),
+                                        width: 2,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            // Outer circle
+                            Container(
+                              width: dotSize,
+                              height: dotSize,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: statusColor.withValues(alpha: 0.15),
+                                border: Border.all(
+                                  color: statusColor,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Center(
+                                child: isInactive
+                                    ? Icon(
+                                        Icons.wifi_off,
+                                        size: isMobile ? 14 : 18,
+                                        color: statusColor,
+                                      )
+                                    : Container(
+                                        width: innerDot,
+                                        height: innerDot,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: statusColor,
+                                        ),
+                                      ),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Trực quan hóa vị trí tương tác',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurface.withValues(alpha: 0.4),
+                            // Selected ring
+                            if (selectedBinId == bin.id)
+                              Container(
+                                width: markerSize,
+                                height: markerSize,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: cs.primary,
+                                    width: 2,
+                                  ),
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
+                    ),
+                  );
+                }),
 
-                      // Bin markers with ripple effect
-                      ...bins.map((bin) {
-                        final isInactive = bin.status == 'inactive';
-                        final statusColor = _getStatusColor(bin.status);
-
-                        return Positioned(
-                          left: bin.posLeft * mapWidth - 24,
-                          top: bin.posTop * mapHeight - 24,
-                          child: GestureDetector(
-                            onTap: () => setState(() => selectedBinId = bin.id),
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  // Ripple animation (chỉ cho bin đang hoạt động)
-                                  if (!isInactive)
-                                    AnimatedBuilder(
-                                      animation: _rippleAnimation,
-                                      builder: (context, child) {
-                                        return Container(
-                                          width: 48 * (0.6 + _rippleAnimation.value * 0.4),
-                                          height: 48 * (0.6 + _rippleAnimation.value * 0.4),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: statusColor.withValues(
-                                                  alpha: 0.4 * (1 - _rippleAnimation.value)),
-                                              width: 2,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  // Outer circle
-                                  ColorFiltered(
-                                    colorFilter: isInactive
-                                        ? const ColorFilter.mode(
-                                            Colors.grey, BlendMode.saturation)
-                                        : const ColorFilter.mode(
-                                            Colors.transparent, BlendMode.dst),
-                                    child: Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: statusColor.withValues(alpha: 0.15),
-                                        border: Border.all(
-                                          color: statusColor,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: statusColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  // Selected indicator
-                                  if (selectedBinId == bin.id)
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: cs.primary,
-                                          width: 2,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                );
-              },
+                // ── Popup overlay ──
+                if (selectedBin != null)
+                  _buildPopupOverlay(selectedBin, cs, isMobile, mapWidth, mapHeight),
+              ],
             ),
-          ),
-
-          // Selected bin details with animation
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            child: selectedBin != null
-                ? _buildBinDetails(selectedBin, cs)
-                : const SizedBox.shrink(),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildBinDetails(BinData bin, ColorScheme cs) {
+  /// Popup overlay hiển thị trên map
+  Widget _buildPopupOverlay(
+      BinData bin, ColorScheme cs, bool isMobile, double mapWidth, double mapHeight) {
     final isInactive = bin.status == 'inactive';
+    final popupWidth = isMobile
+        ? mapWidth - 24 // full width trừ padding 2 bên
+        : 320.0;
 
-    return ColorFiltered(
+    final popup = ColorFiltered(
       colorFilter: isInactive
           ? const ColorFilter.mode(Colors.grey, BlendMode.saturation)
           : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-          border: Border(top: BorderSide(color: cs.outline.withValues(alpha: 0.5))),
+        width: popupWidth,
+        constraints: BoxConstraints(
+          maxHeight: isMobile ? mapHeight * 0.6 : mapHeight * 0.85,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'THÙNG ĐÃ CHỌN',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          bin.id,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(bin.status).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            _getStatusLabel(bin.status),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _getStatusColor(bin.status),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                IconButton(
-                  onPressed: () => setState(() => selectedBinId = null),
-                  icon: Icon(Icons.close, size: 20, color: cs.onSurface),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            Text(
-              bin.name,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Fill level
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Mức Độ Đầy',
-                    style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.5))),
-                Text('${bin.fill}%',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: bin.fill / 100.0,
-                minHeight: 6,
-                backgroundColor: cs.outline.withValues(alpha: 0.3),
-                valueColor: AlwaysStoppedAnimation(_getStatusColor(bin.status)),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Data grid
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 2.5,
-              children: [
-                _DataTile(
-                  icon: Icons.thermostat_outlined,
-                  label: 'Nhiệt Độ',
-                  value: '${bin.temp}°C',
-                  cs: cs,
-                ),
-                _DataTile(
-                  label: 'CO₂',
-                  value: '${bin.co2} ppm',
-                  cs: cs,
-                ),
-                _DataTile(
-                  label: 'Khí Metan',
-                  value: '${bin.metan} ppm',
-                  cs: cs,
-                ),
-                _DataTile(
-                  icon: Icons.info_outline,
-                  label: 'Trạng Thái',
-                  value: _getStatusLabel(bin.status),
-                  cs: cs,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // View details button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: cs.primary,
-                  foregroundColor: cs.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  elevation: 0,
-                ),
-                child: const Text('Xem Chi Tiết',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-              ),
+        decoration: BoxDecoration(
+          color: cs.surface.withValues(alpha: 0.97),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(isMobile ? 14 : 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'THÙNG ĐÃ CHỌN',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface.withValues(alpha: 0.5),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                bin.id,
+                                style: TextStyle(
+                                  fontSize: isMobile ? 15 : 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: _getStatusColor(bin.status)
+                                    .withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _getStatusLabel(bin.status),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: _getStatusColor(bin.status),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(() => selectedBinId = null),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.close, size: 18, color: cs.onSurface),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Tên thùng
+              Text(
+                bin.name,
+                style: TextStyle(
+                  fontSize: isMobile ? 12 : 14,
+                  fontWeight: FontWeight.w500,
+                  color: cs.onSurface,
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Fill level
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Mức Độ Đầy',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurface.withValues(alpha: 0.5))),
+                  Text('${bin.fill}%',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface)),
+                ],
+              ),
+              const SizedBox(height: 5),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: bin.fill / 100.0,
+                  minHeight: 5,
+                  backgroundColor: cs.outline.withValues(alpha: 0.3),
+                  valueColor:
+                      AlwaysStoppedAnimation(_getStatusColor(bin.status)),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Data grid — 2 cột
+              // Data grid — 2 cột (using Flex instead of GridView to avoid height overflow)
+              Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DataTile(
+                          icon: Icons.thermostat_outlined,
+                          label: 'Nhiệt Độ',
+                          value: '${bin.temp}°C',
+                          cs: cs,
+                          isMobile: isMobile,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _DataTile(
+                          label: 'CO₂',
+                          value: '${bin.co2} ppm',
+                          cs: cs,
+                          isMobile: isMobile,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DataTile(
+                          label: 'Khí Metan',
+                          value: '${bin.metan} ppm',
+                          cs: cs,
+                          isMobile: isMobile,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _DataTile(
+                          icon: Icons.info_outline,
+                          label: 'Trạng Thái',
+                          value: _getStatusLabel(bin.status),
+                          cs: cs,
+                          isMobile: isMobile,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // View details
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    final binId = bin.id;
+                    setState(() => selectedBinId = null);
+                    widget.onNavigateToControl?.call(binId);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: cs.primary,
+                    foregroundColor: cs.onPrimary,
+                    padding: EdgeInsets.symmetric(
+                        vertical: isMobile ? 10 : 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    elevation: 0,
+                  ),
+                  child: Text('Xem Chi Tiết',
+                      style: TextStyle(
+                          fontSize: isMobile ? 12 : 14,
+                          fontWeight: FontWeight.w500)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+
+    // Vị trí popup
+    if (isMobile) {
+      // Mobile: bottom center
+      return Positioned(
+        left: 12,
+        right: 12,
+        bottom: 12,
+        child: popup,
+      );
+    } else {
+      // Desktop: right side
+      return Positioned(
+        right: 16,
+        top: 16,
+        child: popup,
+      );
+    }
   }
 }
 
@@ -387,18 +475,20 @@ class _DataTile extends StatelessWidget {
   final String label;
   final String value;
   final ColorScheme cs;
+  final bool isMobile;
 
   const _DataTile({
     this.icon,
     required this.label,
     required this.value,
     required this.cs,
+    this.isMobile = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(isMobile ? 8 : 10),
       decoration: BoxDecoration(
         color: cs.surface.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(8),
@@ -411,26 +501,30 @@ class _DataTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 12, color: cs.onSurface.withValues(alpha: 0.5)),
-                const SizedBox(width: 4),
+                Icon(icon, size: 11, color: cs.onSurface.withValues(alpha: 0.5)),
+                const SizedBox(width: 3),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: isMobile ? 9 : 11,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             value,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: isMobile ? 12 : 14,
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

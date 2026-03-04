@@ -161,10 +161,10 @@ class FleetList extends StatelessWidget {
             colorFilter: isInactive
                 ? const ColorFilter.mode(Colors.grey, BlendMode.saturation)
                 : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-            child: Opacity(
+          child: Opacity(
               opacity: isInactive ? 0.5 : 1.0,
-              child: Container(
-                padding: const EdgeInsets.all(14),
+            child: Container(
+              padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: cs.surface,
                   borderRadius: BorderRadius.circular(10),
@@ -279,9 +279,9 @@ class FleetList extends StatelessWidget {
                       ],
                     ),
                   ],
-                ),
               ),
             ),
+          ),
           ),
         );
       }).toList(),
@@ -331,9 +331,9 @@ class FleetList extends StatelessWidget {
                       Colors.transparent, BlendMode.dst),
               child: Opacity(
                 opacity: isInactive ? 0.5 : 1.0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 14),
                   decoration: BoxDecoration(
                     border: isLast
                         ? null

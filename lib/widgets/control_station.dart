@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class ControlStation extends StatefulWidget {
-  const ControlStation({super.key});
+  final String? initialBinId;
+
+  const ControlStation({super.key, this.initialBinId});
 
   @override
   State<ControlStation> createState() => _ControlStationState();
@@ -12,7 +14,25 @@ class ControlStation extends StatefulWidget {
 class _ControlStationState extends State<ControlStation> {
   bool ventilation = true;
   bool wasteFilter = true;
-  String selectedBin = 'BIN-002';
+  late String selectedBin;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedBin = (widget.initialBinId != null && binData.containsKey(widget.initialBinId))
+        ? widget.initialBinId!
+        : 'BIN-002';
+  }
+
+  @override
+  void didUpdateWidget(covariant ControlStation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialBinId != null &&
+        widget.initialBinId != oldWidget.initialBinId &&
+        binData.containsKey(widget.initialBinId)) {
+      setState(() => selectedBin = widget.initialBinId!);
+    }
+  }
 
   final Map<String, Map<String, dynamic>> binData = {
     'BIN-001': {
@@ -126,40 +146,45 @@ class _ControlStationState extends State<ControlStation> {
         _buildCard(
           cs,
           padding: EdgeInsets.zero,
-          child: Stack(
-            children: [
-              Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.videocam_outlined, size: 48,
-                          color: cs.onSurface.withValues(alpha: 0.2)),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Luồng Camera',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+          child: LayoutBuilder(
+            builder: (context, camConstraints) {
+              final camHeight = camConstraints.maxWidth < 500 ? 160.0 : 200.0;
+              return SizedBox(
+                height: camHeight,
+                child: Stack(
+                  children: [
+                    Container(
+                      height: camHeight,
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.videocam_outlined, size: 48,
+                                color: cs.onSurface.withValues(alpha: 0.2)),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Luồng Camera',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: cs.onSurface.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              bin['name'] as String,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurface.withValues(alpha: 0.4),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        bin['name'] as String,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurface.withValues(alpha: 0.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
               // Nút chụp hình - Glassmorphism
               Positioned(
                 bottom: 12,
@@ -239,35 +264,55 @@ class _ControlStationState extends State<ControlStation> {
                   ),
                 ),
               ),
-            ],
+                  ],
+                ),
+              );
+            },
           ),
         ),
         const SizedBox(height: 16),
 
-        // Environmental data grid
+        // Environmental data grid — responsive
         LayoutBuilder(
           builder: (context, constraints) {
             final isMobileEnv = constraints.maxWidth < 500;
-            final cols = isMobileEnv ? 2 : 4;
-            final cardWidth = (constraints.maxWidth - (cols - 1) * 16) / cols;
-            return Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _envCard(cs, Icons.thermostat_outlined, 'Nhiệt Độ',
-                    '${bin['temp']}°C', 'Số đo hiện tại',
-                    AppColors.statusNormal, cardWidth),
-                _envCard(cs, Icons.water_drop_outlined, 'Độ Ẩm',
-                    '${bin['humidity']}%', 'Độ ẩm không khí',
-                    AppColors.statusNormal, cardWidth),
-                _envCard(cs, Icons.cloud_outlined, 'CO₂',
-                    '${bin['co2']}', 'PPM',
-                    AppColors.statusNormal, cardWidth),
-                _envCard(cs, Icons.science_outlined, 'Khí Metan',
-                    '${bin['metan']}', 'PPM',
-                    AppColors.statusWarning, cardWidth),
-              ],
-            );
+            final spacing = isMobileEnv ? 10.0 : 16.0;
+
+            Widget buildRow(List<Widget> cards) {
+              return Row(
+                children: cards
+                    .map((c) => Expanded(child: c))
+                    .expand((e) => [e, SizedBox(width: spacing)])
+                    .toList()
+                  ..removeLast(),
+              );
+            }
+
+            final cards = [
+              _envCard(cs, Icons.thermostat_outlined, 'Nhiệt Độ',
+                  '${bin['temp']}°C', 'Số đo hiện tại',
+                  AppColors.statusNormal, isMobileEnv),
+              _envCard(cs, Icons.water_drop_outlined, 'Độ Ẩm',
+                  '${bin['humidity']}%', 'Độ ẩm không khí',
+                  AppColors.statusNormal, isMobileEnv),
+              _envCard(cs, Icons.cloud_outlined, 'CO₂',
+                  '${bin['co2']}', 'PPM',
+                  AppColors.statusNormal, isMobileEnv),
+              _envCard(cs, Icons.science_outlined, 'Khí Metan',
+                  '${bin['metan']}', 'PPM',
+                  AppColors.statusWarning, isMobileEnv),
+            ];
+
+            if (isMobileEnv) {
+              return Column(
+                children: [
+                  buildRow([cards[0], cards[1]]),
+                  SizedBox(height: spacing),
+                  buildRow([cards[2], cards[3]]),
+                ],
+              );
+            }
+            return buildRow(cards);
           },
         ),
         const SizedBox(height: 16),
@@ -360,10 +405,9 @@ class _ControlStationState extends State<ControlStation> {
   }
 
   Widget _envCard(ColorScheme cs, IconData icon, String label, String value,
-      String subtext, Color iconColor, double width) {
+      String subtext, Color iconColor, bool isMobile) {
     return Container(
-      width: width.clamp(120.0, 250.0),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(10),
@@ -374,32 +418,35 @@ class _ControlStationState extends State<ControlStation> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: iconColor),
-              const SizedBox(width: 8),
-              Text(
-                label.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+              Icon(icon, size: isMobile ? 14 : 16, color: iconColor),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: isMobile ? 10 : 11,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             value,
             style: TextStyle(
-              fontSize: 26,
+              fontSize: isMobile ? 20 : 26,
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             subtext,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: isMobile ? 10 : 12,
               color: cs.onSurface.withValues(alpha: 0.5),
             ),
           ),

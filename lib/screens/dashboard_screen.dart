@@ -23,26 +23,37 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   // 0=Tổng Quan, 1=Map, 2=Fleet, 3=Control
   int get activeView => widget.activeViewIndex.clamp(0, 3);
+  String? _controlBinId;
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
+    // Map tab: full-height layout (không scroll)
+    if (activeView == 1) {
+      return Padding(
+        padding: EdgeInsets.all(isMobile ? 12 : 24),
+        child: SmartMap(
+          onNavigateToControl: (binId) {
+            setState(() => _controlBinId = binId);
+            widget.onViewChanged(3);
+          },
+        ),
+      );
+    }
+
+    // Các tab khác: scrollable
     return SingleChildScrollView(
       padding: EdgeInsets.all(isMobile ? 12 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Status overview cards (luôn hiện)
           if (activeView == 0) ...[
             const StatusOverview(),
             SizedBox(height: isMobile ? 16 : 24),
           ],
-
-          // Nội dung theo trang
           _buildPageContent(isMobile),
-
           const SizedBox(height: 24),
         ],
       ),
@@ -53,12 +64,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     switch (activeView) {
       case 0:
         return _buildDashboardHome(isMobile);
-      case 1:
-        return const SmartMap();
       case 2:
         return const FleetList();
       case 3:
-        return const ControlStation();
+        return ControlStation(initialBinId: _controlBinId);
       default:
         return _buildDashboardHome(isMobile);
     }
