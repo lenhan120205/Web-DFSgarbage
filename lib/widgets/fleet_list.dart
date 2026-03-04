@@ -23,7 +23,7 @@ class FleetList extends StatelessWidget {
       case 'normal':
         return Icons.check_circle_outline;
       case 'inactive':
-        return Icons.pause_circle_outline;
+        return Icons.wifi_off;
       default:
         return Icons.warning_amber_rounded;
     }
@@ -157,131 +157,123 @@ class FleetList extends StatelessWidget {
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: ColorFiltered(
-            colorFilter: isInactive
-                ? const ColorFilter.mode(Colors.grey, BlendMode.saturation)
-                : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-          child: Opacity(
-              opacity: isInactive ? 0.5 : 1.0,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: cs.outline.withValues(alpha: 0.5)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(10),
+              border:
+                  Border.all(color: cs.outline.withValues(alpha: 0.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top row: ID + status
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Top row: ID + status
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(_getStatusIcon(bin.status),
-                                size: 16, color: statusColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              bin.id,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                fontFamily: 'monospace',
-                                color: cs.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            _getStatusLabel(bin.status),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: statusColor,
-                            ),
+                        Icon(_getStatusIcon(bin.status),
+                            size: 16, color: statusColor),
+                        const SizedBox(width: 8),
+                        Text(
+                          bin.id,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                            color: cs.onSurface,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-
-                    // Location + zone
-                    Text(
-                      bin.location.isNotEmpty ? bin.location : bin.name,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: cs.onSurface,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _getStatusLabel(bin.status),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                  ],
+                ),
+                const SizedBox(height: 8),
 
-                    // Fill level progress
+                // Location + zone
+                Text(
+                  bin.location.isNotEmpty ? bin.location : bin.name,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Fill level progress
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Mức đầy',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color:
+                                cs.onSurface.withValues(alpha: 0.5))),
+                    Text('${bin.fill}%',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: bin.fill / 100.0,
+                    minHeight: 6,
+                    backgroundColor: cs.outline.withValues(alpha: 0.3),
+                    valueColor: AlwaysStoppedAnimation(statusColor),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Bottom row: temp + last update
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Mức đầy',
+                        Icon(Icons.thermostat_outlined,
+                            size: 14,
+                            color:
+                                cs.onSurface.withValues(alpha: 0.5)),
+                        const SizedBox(width: 4),
+                        Text('${bin.temp}°C',
                             style: TextStyle(
                                 fontSize: 12,
-                                color:
-                                    cs.onSurface.withValues(alpha: 0.5))),
-                        Text('${bin.fill}%',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: cs.onSurface)),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: bin.fill / 100.0,
-                        minHeight: 6,
-                        backgroundColor: cs.outline.withValues(alpha: 0.3),
-                        valueColor: AlwaysStoppedAnimation(statusColor),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Bottom row: temp + last update
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.thermostat_outlined,
-                                size: 14,
-                                color:
-                                    cs.onSurface.withValues(alpha: 0.5)),
-                            const SizedBox(width: 4),
-                            Text('${bin.temp}°C',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: cs.onSurface)),
-                          ],
-                        ),
-                        Text(bin.lastUpdate,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: cs.onSurface
-                                    .withValues(alpha: 0.5))),
-                      ],
-                    ),
+                    Text(bin.lastUpdate,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface
+                                .withValues(alpha: 0.5))),
                   ],
-              ),
+                ),
+              ],
             ),
-          ),
           ),
         );
       }).toList(),
@@ -323,166 +315,156 @@ class FleetList extends StatelessWidget {
             final isLast = entry.key == fleetData.length - 1;
             final isInactive = bin.status == 'inactive';
 
-            return ColorFiltered(
-              colorFilter: isInactive
-                  ? const ColorFilter.mode(
-                      Colors.grey, BlendMode.saturation)
-                  : const ColorFilter.mode(
-                      Colors.transparent, BlendMode.dst),
-              child: Opacity(
-                opacity: isInactive ? 0.5 : 1.0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: isLast
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                                color:
-                                    cs.outline.withValues(alpha: 0.3)),
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 20, vertical: 14),
+              decoration: BoxDecoration(
+                border: isLast
+                    ? null
+                    : Border(
+                        bottom: BorderSide(
+                            color:
+                                cs.outline.withValues(alpha: 0.3)),
+                      ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _getStatusIcon(bin.status),
+                          size: 16,
+                          color: _getStatusColor(bin.status),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          bin.id,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                            color: cs.onSurface,
                           ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: Row(
-                          children: [
-                            Icon(
-                              _getStatusIcon(bin.status),
-                              size: 16,
-                              color: _getStatusColor(bin.status),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      bin.location,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        bin.zone,
+                        style: TextStyle(
+                            fontSize: 12, color: cs.onSurface),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                          left: 12, right: 12),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${bin.fill}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface
+                                  .withValues(alpha: 0.5),
                             ),
-                            const SizedBox(width: 8),
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: bin.fill / 100.0,
+                              minHeight: 6,
+                              backgroundColor: cs.outline
+                                  .withValues(alpha: 0.3),
+                              valueColor:
+                                  AlwaysStoppedAnimation(
+                                      _getStatusColor(
+                                          bin.status)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      '${bin.temp}°C',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      bin.lastUpdate,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurface
+                            .withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: InkWell(
+                      onTap: () {},
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.visibility_outlined,
+                                size: 16, color: cs.primary),
+                            const SizedBox(width: 6),
                             Text(
-                              bin.id,
+                              'Xem',
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                fontFamily: 'monospace',
-                                color: cs.onSurface,
+                                fontWeight: FontWeight.w500,
+                                color: cs.primary,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          bin.location,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            bin.zone,
-                            style: TextStyle(
-                                fontSize: 12, color: cs.onSurface),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                              left: 12, right: 12),
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${bin.fill}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: cs.onSurface
-                                      .withValues(alpha: 0.5),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: bin.fill / 100.0,
-                                  minHeight: 6,
-                                  backgroundColor: cs.outline
-                                      .withValues(alpha: 0.3),
-                                  valueColor:
-                                      AlwaysStoppedAnimation(
-                                          _getStatusColor(
-                                              bin.status)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: Text(
-                          '${bin.temp}°C',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          bin.lastUpdate,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurface
-                                .withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: InkWell(
-                          onTap: () {},
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.visibility_outlined,
-                                    size: 16, color: cs.primary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Xem',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: cs.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             );
           }),
