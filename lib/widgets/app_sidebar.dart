@@ -21,10 +21,10 @@ class _AppSidebarState extends State<AppSidebar> {
     final cs = theme.colorScheme;
 
     final menuItems = [
+      _MenuItem(Icons.dashboard_outlined, 'Tổng Quan'),
       _MenuItem(Icons.map_outlined, 'Bản Đồ Thông Minh'),
       _MenuItem(Icons.list_alt, 'Danh Sách Đội'),
       _MenuItem(Icons.bar_chart, 'Trạm Điều Khiển'),
-      _MenuItem(Icons.warning_amber_rounded, 'Cảnh Báo'),
     ];
 
     // Nếu nằm trong Drawer thì không cần fix width
@@ -95,7 +95,7 @@ class _AppSidebarState extends State<AppSidebar> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Material(
-                      color: Colors.transparent,
+                      color: const Color.fromARGB(0, 215, 192, 192),
                       child: InkWell(
                         onTap: () => widget.onItemSelected(index),
                         borderRadius: BorderRadius.circular(10),
