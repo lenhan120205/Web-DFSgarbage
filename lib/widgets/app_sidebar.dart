@@ -53,7 +53,7 @@ class _AppSidebarState extends State<AppSidebar> {
                     color: cs.primary,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.bolt, size: 22, color: cs.onPrimary),
+                    child: Image.asset('assets/images/app_logo.png', fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

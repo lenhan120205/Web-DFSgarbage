@@ -32,6 +32,42 @@ class BinData {
     this.posLeft = 0,
     this.posTop = 0,
   });
+
+  BinData copyWith({
+    String? id,
+    String? name,
+    String? location,
+    String? zone,
+    double? lat,
+    double? lng,
+    String? status,
+    int? fill,
+    double? temp,
+    int? co2,
+    double? metan,
+    double? humidity,
+    String? lastUpdate,
+    double? posLeft,
+    double? posTop,
+  }) {
+    return BinData(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      location: location ?? this.location,
+      zone: zone ?? this.zone,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      status: status ?? this.status,
+      fill: fill ?? this.fill,
+      temp: temp ?? this.temp,
+      co2: co2 ?? this.co2,
+      metan: metan ?? this.metan,
+      humidity: humidity ?? this.humidity,
+      lastUpdate: lastUpdate ?? this.lastUpdate,
+      posLeft: posLeft ?? this.posLeft,
+      posTop: posTop ?? this.posTop,
+    );
+  }
 }
 
 class StatItem {

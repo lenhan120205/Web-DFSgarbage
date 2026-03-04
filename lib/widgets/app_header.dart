@@ -41,7 +41,7 @@ class AppHeader extends StatelessWidget {
                 color: cs.primary,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.bolt, size: 18, color: cs.onPrimary),
+                child: Image.asset('assets/images/app_logo.png', fit: BoxFit.cover),
             ),
             const SizedBox(width: 12),
           ],
@@ -112,14 +112,7 @@ class AppHeader extends StatelessWidget {
               ),
             ),
             child: Center(
-              child: Text(
-                'AD',
-                style: TextStyle(
-                  fontSize: isMobile ? 12 : 14,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onPrimary,
-                ),
-              ),
+              child: Image.asset('assets/images/admin_avatar.png', fit: BoxFit.cover),
             ),
           ),
         ],
