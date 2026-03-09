@@ -24,6 +24,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // 0=Tổng Quan, 1=Map, 2=Fleet, 3=Control
   int get activeView => widget.activeViewIndex.clamp(0, 3);
   String? _controlBinId;
+  String? _mapBinId;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +36,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return Padding(
         padding: EdgeInsets.all(isMobile ? 12 : 24),
         child: SmartMap(
+          initialBinId: _mapBinId,
           onNavigateToControl: (binId) {
             setState(() => _controlBinId = binId);
             widget.onViewChanged(3);
@@ -65,7 +67,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 0:
         return _buildDashboardHome(isMobile);
       case 2:
-        return const FleetList();
+      return FleetList(
+        onNavigateToControl: (binId) {
+          setState(() => _controlBinId = binId);
+          widget.onViewChanged(3);
+        },
+      );
       case 3:
         return ControlStation(initialBinId: _controlBinId);
       default:
@@ -238,109 +245,199 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final statusColor = bin.status == 'critical'
         ? AppColors.statusCritical
         : AppColors.statusWarning;
-    final statusLabel = bin.status == 'critical' ? 'Nguy hiểm' : 'Cảnh báo';
+    final statusLabel = bin.status == 'critical' ? 'Đã đầy rác' : 'Gần đầy';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: statusColor,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            setState(() => _controlBinId = bin.id);
+            widget.onViewChanged(3);
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      bin.id,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'monospace',
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: statusColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${bin.name} — Mức đầy ${bin.fill}% · ${bin.temp}°C',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: cs.onSurface.withValues(alpha: 0.5),
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(top: 6),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: statusColor,
                   ),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            bin.id,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'monospace',
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: statusColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        bin.location,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        children: [
+                          Text(
+                            'Mức đầy ${bin.fill}%',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          Text(
+                            '·',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          Text(
+                            'Nhiệt độ ${bin.temp}°C',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          Text(
+                            '·',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          Text(
+                            'Metan ${bin.metan} ppm',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          Text(
+                            '·',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          Text(
+                            'Cập nhật: ${bin.lastUpdate}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   /// Dòng lịch thu gom
   Widget _scheduleRow(ColorScheme cs, String binId, String location, String time, Color statusColor) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: statusColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(Icons.delete_outline, size: 18, color: statusColor),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$binId — $location',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: cs.onSurface,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            setState(() => _mapBinId = binId);
+            widget.onViewChanged(1);
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.delete_outline, size: 18, color: statusColor),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                time,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$binId — $location',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        time,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
+              ],
+            ),
           ),
         ),
-        Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
-      ],
+      ),
     );
   }
 

@@ -5,8 +5,9 @@ import '../theme/app_theme.dart';
 
 class SmartMap extends StatefulWidget {
   final void Function(String binId)? onNavigateToControl;
+  final String? initialBinId;
 
-  const SmartMap({super.key, this.onNavigateToControl});
+  const SmartMap({super.key, this.onNavigateToControl, this.initialBinId});
 
   @override
   State<SmartMap> createState() => _SmartMapState();
@@ -31,6 +32,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    selectedBinId = widget.initialBinId;
     _allBins = List<BinData>.from(MockData.bins);
     _rippleController = AnimationController(
       duration: const Duration(milliseconds: 2000),

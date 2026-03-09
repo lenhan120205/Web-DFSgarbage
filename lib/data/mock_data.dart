@@ -119,27 +119,27 @@ class MockData {
 
   static const List<StatItem> stats = [
     StatItem(
-      label: 'Th\u00f9ng Ho\u1ea1t \u0110\u1ed9ng',
+      label: 'Thùng Hoạt Động',
       value: '156',
-      subtext: 'Ho\u1ea1t \u0111\u1ed9ng b\u00ecnh th\u01b0\u1eddng',
+      subtext: 'Hoạt động bình thường',
       color: 'normal',
     ),
     StatItem(
-      label: 'C\u1ea3nh B\u00e1o',
+      label: 'Thùng Gần Đầy',
       value: '8',
-      subtext: 'M\u1ee9c \u0111\u1ea7y cao',
+      subtext: 'Cần thu gom sớm',
       color: 'warning',
     ),
     StatItem(
-      label: 'T\u00ecnh Tr\u1ea1ng Nguy Hi\u1ec3m',
+      label: 'Thùng Đã Đầy Rác',
       value: '2',
-      subtext: 'C\u1ea7n h\u00e0nh \u0111\u1ed9ng ngay l\u1eadp t\u1ee9c',
+      subtext: 'Cần thu gom ngay',
       color: 'critical',
     ),
     StatItem(
-      label: 'S\u1ee9c Kh\u1ecfe H\u1ec7 Th\u1ed1ng',
+      label: 'Hiệu Suất Thu Gom',
       value: '98.5%',
-      subtext: 'Th\u1eddi gian ho\u1ea1t \u0111\u1ed9ng 30 ng\u00e0y tr\u01b0\u1edbc',
+      subtext: 'Tỉ lệ hoàn thành thu gom trong tuần',
       color: 'normal',
     ),
   ];

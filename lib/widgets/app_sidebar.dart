@@ -23,7 +23,7 @@ class _AppSidebarState extends State<AppSidebar> {
     final menuItems = [
       _MenuItem(Icons.dashboard_outlined, 'Tổng Quan'),
       _MenuItem(Icons.map_outlined, 'Bản Đồ Thông Minh'),
-      _MenuItem(Icons.list_alt, 'Danh Sách Đội'),
+      _MenuItem(Icons.list_alt, 'Danh Sách Thùng'),
       _MenuItem(Icons.bar_chart, 'Trạm Điều Khiển'),
     ];
 

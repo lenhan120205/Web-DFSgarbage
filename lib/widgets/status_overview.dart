@@ -24,7 +24,7 @@ class StatusOverview extends StatelessWidget {
         return Icons.error_outline;
       default:
         if (color == 'normal') return Icons.check_circle_outline;
-        return Icons.bolt;
+        return Icons.recycling;
     }
   }
 
@@ -56,7 +56,7 @@ class StatusOverview extends StatelessWidget {
             final statusColor = _getStatusColor(stat.color);
             IconData icon;
             if (index == 3) {
-              icon = Icons.bolt;
+              icon = Icons.recycling;
             } else {
               icon = _getStatusIcon(stat.color);
             }
