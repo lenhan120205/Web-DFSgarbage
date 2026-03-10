@@ -34,6 +34,12 @@ class FleetList extends StatelessWidget {
     return cs.onSurface;
   }
 
+  Color _getCo2Color(int co2, ColorScheme cs) {
+    if (co2 >= 500) return AppColors.statusCritical;
+    if (co2 >= 350) return AppColors.statusWarning;
+    return cs.onSurface;
+  }
+
   IconData _getStatusIcon(String status) {
     switch (status) {
       case 'normal':
@@ -288,6 +294,17 @@ class FleetList extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                                 color: _getTempColor(bin.temp, cs))),
                         const SizedBox(width: 12),
+                        Icon(Icons.co2_outlined,
+                            size: 14,
+                            color:
+                                cs.onSurface.withValues(alpha: 0.5)),
+                        const SizedBox(width: 4),
+                        Text('${bin.co2} ppm',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: _getCo2Color(bin.co2, cs))),
+                        const SizedBox(width: 12),
                         Icon(Icons.cloud_outlined,
                             size: 14,
                             color:
@@ -339,6 +356,7 @@ class FleetList extends StatelessWidget {
                 _headerCell('ĐỊA ĐIỂM', flex: 3),
                 _headerCell('MỨC ĐẦY', flex: 2),
                 _headerCell('NHIỆT ĐỘ', flex: 1),
+                _headerCell('CO₂', flex: 1),
                 _headerCell('KHÍ METAN', flex: 1),
                 _headerCell('CẬP NHẬT', flex: 2),
               ],
@@ -449,6 +467,17 @@ class FleetList extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: _getTempColor(bin.temp, cs),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 1,
+                        child: Text(
+                          '${bin.co2} ppm',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: _getCo2Color(bin.co2, cs),
                           ),
                         ),
                       ),

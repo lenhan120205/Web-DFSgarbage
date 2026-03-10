@@ -100,7 +100,7 @@ class _ControlStationState extends State<ControlStation> {
           'Giám sát và quản lý hoạt động thùng',
           style: TextStyle(
             fontSize: 14,
-            color: cs.onSurface.withValues(alpha: 0.5),
+            color: cs.onSurface.withOpacity(0.5),
           ),
         ),
         const SizedBox(height: 20),
@@ -116,7 +116,7 @@ class _ControlStationState extends State<ControlStation> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+                  color: cs.onSurface.withOpacity(0.5),
                   letterSpacing: 0.5,
                 ),
               ),
@@ -126,7 +126,7 @@ class _ControlStationState extends State<ControlStation> {
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                  border: Border.all(color: cs.outline.withOpacity(0.5)),
                 ),
                 child: DropdownButton<String>(
                   value: selectedBin,
@@ -167,13 +167,13 @@ class _ControlStationState extends State<ControlStation> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.videocam_outlined, size: 48,
-                                color: cs.onSurface.withValues(alpha: 0.2)),
+                                color: cs.onSurface.withOpacity(0.2)),
                             const SizedBox(height: 8),
                             Text(
                               'Luồng Camera',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: cs.onSurface.withValues(alpha: 0.5),
+                                color: cs.onSurface.withOpacity(0.5),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -181,7 +181,7 @@ class _ControlStationState extends State<ControlStation> {
                               bin['name'] as String,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: cs.onSurface.withValues(alpha: 0.4),
+                                color: cs.onSurface.withOpacity(0.4),
                               ),
                             ),
                           ],
@@ -197,7 +197,7 @@ class _ControlStationState extends State<ControlStation> {
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                     child: Material(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: Colors.white.withOpacity(0.2),
                       child: InkWell(
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -214,7 +214,7 @@ class _ControlStationState extends State<ControlStation> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3),
+                              color: Colors.white.withOpacity(0.3),
                             ),
                           ),
                           child: Row(
@@ -246,7 +246,7 @@ class _ControlStationState extends State<ControlStation> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.statusCritical.withValues(alpha: 0.9),
+                    color: AppColors.statusCritical.withOpacity(0.9),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Row(
@@ -387,8 +387,8 @@ class _ControlStationState extends State<ControlStation> {
               ),
               const SizedBox(height: 16),
               _maintenanceRow(cs, 'Bảo Trì Lần Cuối',
-                  bin['lastMaintenance'] as String, cs.onSurface.withValues(alpha: 0.5)),
-              Divider(color: cs.outline.withValues(alpha: 0.3), height: 24),
+                  bin['lastMaintenance'] as String, cs.onSurface.withOpacity(0.5)),
+              Divider(color: cs.outline.withOpacity(0.3), height: 24),
               _maintenanceRow(cs, 'Lịch Tiếp Theo',
                   bin['nextMaintenance'] as String, AppColors.statusWarning),
             ],
@@ -405,7 +405,7 @@ class _ControlStationState extends State<ControlStation> {
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+        border: Border.all(color: cs.outline.withOpacity(0.5)),
       ),
       child: child,
     );
@@ -418,7 +418,7 @@ class _ControlStationState extends State<ControlStation> {
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+        border: Border.all(color: cs.outline.withOpacity(0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,7 +433,7 @@ class _ControlStationState extends State<ControlStation> {
                   style: TextStyle(
                     fontSize: isMobile ? 10 : 11,
                     fontWeight: FontWeight.w600,
-                    color: cs.onSurface.withValues(alpha: 0.5),
+                    color: cs.onSurface.withOpacity(0.5),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -454,7 +454,7 @@ class _ControlStationState extends State<ControlStation> {
             subtext,
             style: TextStyle(
               fontSize: isMobile ? 10 : 12,
-              color: cs.onSurface.withValues(alpha: 0.5),
+              color: cs.onSurface.withOpacity(0.5),
             ),
           ),
         ],
@@ -483,17 +483,17 @@ class _ControlStationState extends State<ControlStation> {
           decoration: BoxDecoration(
             // Glassmorphism background
             color: isOn
-                ? cs.primary.withValues(alpha: 0.06)
-                : cs.surface.withValues(alpha: 0.8),
+                ? cs.primary.withOpacity(0.06)
+                : cs.surface.withOpacity(0.8),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isOn
-                  ? cs.primary.withValues(alpha: 0.3)
-                  : cs.outline.withValues(alpha: 0.5),
+                  ? cs.primary.withOpacity(0.3)
+                  : cs.outline.withOpacity(0.5),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
+                color: Colors.black.withOpacity(0.04),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -508,7 +508,7 @@ class _ControlStationState extends State<ControlStation> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.15),
+                      color: iconColor.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(icon, size: 22, color: iconColor),
@@ -531,7 +531,7 @@ class _ControlStationState extends State<ControlStation> {
                           subtitle,
                           style: TextStyle(
                             fontSize: 12,
-                            color: cs.onSurface.withValues(alpha: 0.5),
+                            color: cs.onSurface.withOpacity(0.5),
                           ),
                         ),
                       ],
@@ -755,3 +755,4 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 }
+

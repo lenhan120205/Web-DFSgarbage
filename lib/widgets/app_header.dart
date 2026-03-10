@@ -19,7 +19,7 @@ class AppHeader extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: cs.surface,
-        border: Border(bottom: BorderSide(color: cs.outline.withValues(alpha: 0.5))),
+        border: Border(bottom: BorderSide(color: cs.outline.withOpacity(0.5))),
       ),
       child: Row(
         children: [
@@ -60,7 +60,7 @@ class AppHeader extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.search, size: 18, color: cs.onSurface.withValues(alpha: 0.5)),
+                  Icon(Icons.search, size: 18, color: cs.onSurface.withOpacity(0.5)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
@@ -69,7 +69,7 @@ class AppHeader extends StatelessWidget {
                         hintText: isMobile ? 'Tìm kiếm...' : 'Tìm kiếm thùng, địa điểm...',
                         hintStyle: TextStyle(
                           fontSize: isMobile ? 13 : 14,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+                          color: cs.onSurface.withOpacity(0.5),
                         ),
                         border: InputBorder.none,
                         isDense: true,
@@ -108,7 +108,7 @@ class AppHeader extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [cs.primary, cs.primary.withValues(alpha: 0.8)],
+                colors: [cs.primary, cs.primary.withOpacity(0.8)],
               ),
             ),
             child: Center(
@@ -143,3 +143,4 @@ class _HeaderIconButton extends StatelessWidget {
     );
   }
 }
+

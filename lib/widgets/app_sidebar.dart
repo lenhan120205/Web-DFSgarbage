@@ -34,7 +34,7 @@ class _AppSidebarState extends State<AppSidebar> {
       width: isInDrawer ? null : 260,
       decoration: BoxDecoration(
         color: cs.surface,
-        border: Border(right: BorderSide(color: cs.outline.withValues(alpha: 0.5))),
+        border: Border(right: BorderSide(color: cs.outline.withOpacity(0.5))),
       ),
       child: Column(
         children: [
@@ -42,7 +42,7 @@ class _AppSidebarState extends State<AppSidebar> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: cs.outline.withValues(alpha: 0.5))),
+              border: Border(bottom: BorderSide(color: cs.outline.withOpacity(0.5))),
             ),
             child: Row(
               children: [
@@ -72,7 +72,7 @@ class _AppSidebarState extends State<AppSidebar> {
                         'Thành Phố Đà Nẵng',
                         style: TextStyle(
                           fontSize: 12,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+                          color: cs.onSurface.withOpacity(0.5),
                         ),
                       ),
                     ],
@@ -114,7 +114,7 @@ class _AppSidebarState extends State<AppSidebar> {
                                 size: 22,
                                 color: isSelected
                                     ? cs.primary
-                                    : cs.onSurface.withValues(alpha: 0.7),
+                                    : cs.onSurface.withOpacity(0.7),
                               ),
                               const SizedBox(width: 12),
                               Text(
@@ -124,7 +124,7 @@ class _AppSidebarState extends State<AppSidebar> {
                                   fontWeight: FontWeight.w500,
                                   color: isSelected
                                       ? cs.onSurface
-                                      : cs.onSurface.withValues(alpha: 0.7),
+                                      : cs.onSurface.withOpacity(0.7),
                                 ),
                               ),
                             ],
@@ -142,7 +142,7 @@ class _AppSidebarState extends State<AppSidebar> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: cs.outline.withValues(alpha: 0.5))),
+              border: Border(top: BorderSide(color: cs.outline.withOpacity(0.5))),
             ),
             child: Material(
               color: Colors.transparent,
@@ -154,14 +154,14 @@ class _AppSidebarState extends State<AppSidebar> {
                   child: Row(
                     children: [
                       Icon(Icons.settings_outlined, size: 22,
-                          color: cs.onSurface.withValues(alpha: 0.7)),
+                          color: cs.onSurface.withOpacity(0.7)),
                       const SizedBox(width: 12),
                       Text(
                         'Cấu Hình',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: cs.onSurface.withValues(alpha: 0.7),
+                          color: cs.onSurface.withOpacity(0.7),
                         ),
                       ),
                     ],
@@ -181,3 +181,4 @@ class _MenuItem {
   final String label;
   const _MenuItem(this.icon, this.label);
 }
+

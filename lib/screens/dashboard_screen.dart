@@ -197,45 +197,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        // Tình trạng hệ thống
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.monitor_heart_outlined, size: 18, color: AppColors.statusNormal),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Tình Trạng Hệ Thống',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _systemStatusRow(cs, 'Kết nối sensor', 'Hoạt động', AppColors.statusNormal),
-              Divider(color: cs.outline.withValues(alpha: 0.3), height: 16),
-              _systemStatusRow(cs, 'Hệ thống thông gió', 'Đang chạy', AppColors.statusNormal),
-              Divider(color: cs.outline.withValues(alpha: 0.3), height: 16),
-              _systemStatusRow(cs, 'Camera giám sát', '6/7 online', AppColors.statusWarning),
-              Divider(color: cs.outline.withValues(alpha: 0.3), height: 16),
-              _systemStatusRow(cs, 'Uptime hệ thống', '99.2% (30 ngày)', AppColors.statusNormal),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -438,43 +399,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  /// Dòng tình trạng hệ thống
-  Widget _systemStatusRow(ColorScheme cs, String label, String value, Color statusColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            color: cs.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-        Row(
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: statusColor,
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: cs.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 

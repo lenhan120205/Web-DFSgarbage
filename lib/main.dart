@@ -160,10 +160,10 @@ class _NotificationOverlayState extends State<_NotificationOverlay> {
               decoration: BoxDecoration(
                 color: cs.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withValues(alpha: 0.4)),
+                border: Border.all(color: color.withOpacity(0.4)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
+                    color: Colors.black.withOpacity(0.08),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -199,7 +199,7 @@ class _NotificationOverlayState extends State<_NotificationOverlay> {
                           notif.message,
                           style: TextStyle(
                             fontSize: widget.isMobile ? 11 : 12,
-                            color: cs.onSurface.withValues(alpha: 0.6),
+                            color: cs.onSurface.withOpacity(0.6),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -220,7 +220,7 @@ class _NotificationOverlayState extends State<_NotificationOverlay> {
                   GestureDetector(
                     onTap: () => _dismiss(notif.id),
                     child: Icon(Icons.close, size: 16,
-                        color: cs.onSurface.withValues(alpha: 0.4)),
+                        color: cs.onSurface.withOpacity(0.4)),
                   ),
                 ],
               ),
@@ -245,3 +245,4 @@ class _NotificationItem {
     required this.type,
   });
 }
+

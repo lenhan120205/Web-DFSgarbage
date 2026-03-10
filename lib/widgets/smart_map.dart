@@ -784,7 +784,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: selectedStatus,
+                      value: selectedStatus,
                       decoration: InputDecoration(
                         labelText: 'Trạng thái',
                         prefixIcon: const Icon(Icons.info_outline),

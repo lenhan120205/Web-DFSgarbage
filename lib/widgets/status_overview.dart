@@ -40,6 +40,11 @@ class StatusOverview extends StatelessWidget {
             : constraints.maxWidth > 600
                 ? 2
                 : 1;
+        final cardHeight = crossAxisCount >= 4
+            ? 132.0
+            : crossAxisCount == 2
+                ? 124.0
+                : 116.0;
 
         return GridView.builder(
           shrinkWrap: true,
@@ -48,7 +53,7 @@ class StatusOverview extends StatelessWidget {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            childAspectRatio: 2.2,
+            mainAxisExtent: cardHeight,
           ),
           itemCount: stats.length,
           itemBuilder: (context, index) {
@@ -66,11 +71,11 @@ class StatusOverview extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cs.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+                border: Border.all(color: cs.outline.withOpacity(0.5)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -85,7 +90,7 @@ class StatusOverview extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: cs.onSurface.withValues(alpha: 0.5),
+                                color: cs.onSurface.withOpacity(0.5),
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -104,11 +109,14 @@ class StatusOverview extends StatelessWidget {
                       Icon(icon, size: 24, color: statusColor),
                     ],
                   ),
+                  const SizedBox(height: 6),
                   Text(
                     stat.subtext,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: cs.onSurface.withValues(alpha: 0.5),
+                      color: cs.onSurface.withOpacity(0.5),
                     ),
                   ),
                 ],
@@ -120,3 +128,4 @@ class StatusOverview extends StatelessWidget {
     );
   }
 }
+
