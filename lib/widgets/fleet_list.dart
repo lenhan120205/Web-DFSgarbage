@@ -94,7 +94,7 @@ class FleetList extends StatelessWidget {
                     'Giám sát thực tế tất cả các thùng',
                     style: TextStyle(
                       fontSize: 13,
-                      color: cs.onSurface.withValues(alpha: 0.5),
+                      color: cs.onSurface.withOpacity(0.5),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -136,7 +136,7 @@ class FleetList extends StatelessWidget {
                         'Giám sát thực tế tất cả các thùng',
                         style: TextStyle(
                           fontSize: 14,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+                          color: cs.onSurface.withOpacity(0.5),
                         ),
                       ),
                     ],
@@ -187,6 +187,7 @@ class FleetList extends StatelessWidget {
                 }
               },
               borderRadius: BorderRadius.circular(10),
+<<<<<<< Updated upstream
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -198,6 +199,14 @@ class FleetList extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+=======
+              border:
+                  Border.all(color: cs.outline.withOpacity(0.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+>>>>>>> Stashed changes
                 // Top row: ID + status
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -222,7 +231,7 @@ class FleetList extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
+                        color: statusColor.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -257,7 +266,7 @@ class FleetList extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 12,
                             color:
-                                cs.onSurface.withValues(alpha: 0.5))),
+                                cs.onSurface.withOpacity(0.5))),
                     Text('${bin.fill}%',
                         style: TextStyle(
                             fontSize: 12,
@@ -271,7 +280,7 @@ class FleetList extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: bin.fill / 100.0,
                     minHeight: 6,
-                    backgroundColor: cs.outline.withValues(alpha: 0.3),
+                    backgroundColor: cs.outline.withOpacity(0.3),
                     valueColor: AlwaysStoppedAnimation(statusColor),
                   ),
                 ),
@@ -286,7 +295,7 @@ class FleetList extends StatelessWidget {
                         Icon(Icons.thermostat_outlined,
                             size: 14,
                             color:
-                                cs.onSurface.withValues(alpha: 0.5)),
+                                cs.onSurface.withOpacity(0.5)),
                         const SizedBox(width: 4),
                         Text('${bin.temp}°C',
                             style: TextStyle(
@@ -321,7 +330,7 @@ class FleetList extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 11,
                             color: cs.onSurface
-                                .withValues(alpha: 0.5))),
+                                .withOpacity(0.5))),
                   ],
                 ),
               ],
@@ -340,7 +349,7 @@ class FleetList extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
+        border: Border.all(color: cs.outline.withOpacity(0.5)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -368,6 +377,7 @@ class FleetList extends StatelessWidget {
             final bin = entry.value;
             final isLast = entry.key == fleetData.length - 1;
 
+<<<<<<< Updated upstream
             return Material(
               color: Colors.transparent,
               child: InkWell(
@@ -386,12 +396,142 @@ class FleetList extends StatelessWidget {
                             bottom: BorderSide(
                                 color:
                                     cs.outline.withValues(alpha: 0.3)),
+=======
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 20, vertical: 14),
+              decoration: BoxDecoration(
+                border: isLast
+                    ? null
+                    : Border(
+                        bottom: BorderSide(
+                            color:
+                                cs.outline.withOpacity(0.3)),
+                      ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _getStatusIcon(bin.status),
+                          size: 16,
+                          color: _getStatusColor(bin.status),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          bin.id,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                            color: cs.onSurface,
+>>>>>>> Stashed changes
                           ),
                   ),
+<<<<<<< Updated upstream
                   child: Row(
                     children: [
                       Expanded(
                         flex: 2,
+=======
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      bin.location,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        bin.zone,
+                        style: TextStyle(
+                            fontSize: 12, color: cs.onSurface),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                          left: 12, right: 12),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${bin.fill}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface
+                                  .withOpacity(0.5),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: bin.fill / 100.0,
+                              minHeight: 6,
+                              backgroundColor: cs.outline
+                                  .withOpacity(0.3),
+                              valueColor:
+                                  AlwaysStoppedAnimation(
+                                      _getStatusColor(
+                                          bin.status)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      '${bin.temp}°C',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      bin.lastUpdate,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurface
+                            .withOpacity(0.5),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: InkWell(
+                      onTap: () {},
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+>>>>>>> Stashed changes
                         child: Row(
                           children: [
                             Icon(
@@ -525,7 +665,7 @@ class FleetList extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: cs.onSurface.withValues(alpha: 0.5),
+              color: cs.onSurface.withOpacity(0.5),
               letterSpacing: 0.5,
             ),
           );
@@ -534,3 +674,4 @@ class FleetList extends StatelessWidget {
     );
   }
 }
+
