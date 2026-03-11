@@ -151,12 +151,12 @@ class MockData {
   ];
 
   static const List<ChartPoint> chartData = [
-    ChartPoint(time: '00:00', temp: 26, co2: 180),
-    ChartPoint(time: '04:00', temp: 27, co2: 210),
-    ChartPoint(time: '08:00', temp: 29, co2: 280),
-    ChartPoint(time: '12:00', temp: 31, co2: 380),
-    ChartPoint(time: '16:00', temp: 30, co2: 350),
-    ChartPoint(time: '20:00', temp: 28, co2: 290),
-    ChartPoint(time: '24:00', temp: 26, co2: 200),
+    ChartPoint(time: '00:00', temp: 26, co2: 180, metan: 0.3),
+    ChartPoint(time: '04:00', temp: 27, co2: 210, metan: 0.4),
+    ChartPoint(time: '08:00', temp: 29, co2: 280, metan: 0.8),
+    ChartPoint(time: '12:00', temp: 31, co2: 380, metan: 1.5),
+    ChartPoint(time: '16:00', temp: 30, co2: 350, metan: 2.1),
+    ChartPoint(time: '20:00', temp: 28, co2: 290, metan: 1.2),
+    ChartPoint(time: '24:00', temp: 26, co2: 200, metan: 0.5),
   ];
 }

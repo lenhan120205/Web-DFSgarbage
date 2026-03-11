@@ -148,43 +148,12 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         }
                       }
                     },
-<<<<<<< Updated upstream
                   ),
                   children: [
                     TileLayer(
                       urlTemplate:
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.example.dfsgarbage',
-=======
-                    child: Container(
-                      color: cs.surfaceContainerHighest,
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.map_outlined,
-                                size: isMobile ? 48 : 64,
-                                color: cs.onSurface.withOpacity(0.15)),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Bản Đồ Thông Minh Thành Phố Đà Nẵng',
-                              style: TextStyle(
-                                fontSize: isMobile ? 12 : 14,
-                                color: cs.onSurface.withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Trực quan hóa vị trí tương tác',
-                              style: TextStyle(
-                                fontSize: isMobile ? 10 : 12,
-                                color: cs.onSurface.withOpacity(0.4),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
->>>>>>> Stashed changes
                     ),
                     MarkerLayer(
                       markers: [
@@ -365,127 +334,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   ),
                 ),
 
-<<<<<<< Updated upstream
                 // Add marker button (FAB)
-=======
-                // ── Bin markers with ripple ──
-                ...bins.map((bin) {
-                  final isInactive = bin.status == 'inactive';
-                  final statusColor = _getStatusColor(bin.status);
-                  final markerSize = isMobile ? 36.0 : 48.0;
-                  final dotSize = isMobile ? 28.0 : 36.0;
-                  final innerDot = isMobile ? 6.0 : 8.0;
-
-                  return Positioned(
-                    left: bin.posLeft * mapWidth - markerSize / 2,
-                    top: bin.posTop * mapHeight - markerSize / 2,
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        selectedBinId = bin.id;
-                        _pendingMarkerPosition = null;
-                      }),
-                      child: SizedBox(
-                        width: markerSize,
-                        height: markerSize,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // Ripple animation
-                            if (!isInactive)
-                              AnimatedBuilder(
-                                animation: _rippleAnimation,
-                                builder: (context, child) {
-                                  return Container(
-                                    width: markerSize *
-                                        (0.6 + _rippleAnimation.value * 0.4),
-                                    height: markerSize *
-                                        (0.6 + _rippleAnimation.value * 0.4),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: statusColor.withOpacity(0.4 *
-                                                (1 -
-                                                    _rippleAnimation.value)),
-                                        width: 2,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            // Outer circle
-                            Container(
-                              width: dotSize,
-                              height: dotSize,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: statusColor.withOpacity(0.15),
-                                border: Border.all(
-                                  color: statusColor,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Center(
-                                child: isInactive
-                                    ? Icon(
-                                        Icons.wifi_off,
-                                        size: isMobile ? 14 : 18,
-                                        color: statusColor,
-                                      )
-                                    : Container(
-                                        width: innerDot,
-                                        height: innerDot,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: statusColor,
-                                        ),
-                                      ),
-                              ),
-                            ),
-                            // Selected ring
-                            if (selectedBinId == bin.id)
-                              Container(
-                                width: markerSize,
-                                height: markerSize,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: cs.primary,
-                                    width: 2,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-
-                // ── Pending marker (preview khi đang thêm) ──
-                if (_pendingMarkerPosition != null && _isAddingMode)
-                  Positioned(
-                    left: _pendingMarkerPosition!.dx * mapWidth - 20,
-                    top: _pendingMarkerPosition!.dy * mapHeight - 20,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cs.primary.withOpacity(0.2),
-                        border: Border.all(color: cs.primary, width: 2),
-                      ),
-                      child: Icon(Icons.add_location,
-                          size: 20, color: cs.primary),
-                    ),
-                  ),
-
-                // ── Popup overlay — positioned near the marker ──
-                if (selectedBin != null)
-                  _buildPopupNearMarker(
-                      selectedBin, cs, isMobile, mapWidth, mapHeight),
-
-                // ── Add marker button (FAB) ──
->>>>>>> Stashed changes
                 Positioned(
                   left: 12,
                   bottom: 12,
@@ -603,7 +452,6 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
     );
   }
 
-<<<<<<< Updated upstream
   Widget _buildMapLegend(ColorScheme cs, bool isMobile) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -643,159 +491,6 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
               cs, const Color(0xFF616161), 'Ngừng hoạt động', Icons.wifi_off),
         ],
       ),
-=======
-  /// Dialog thêm marker mới
-  void _showAddMarkerDialog(
-      BuildContext context, double posLeft, double posTop) {
-    final cs = Theme.of(context).colorScheme;
-    final nameController = TextEditingController();
-    final locationController = TextEditingController();
-    String selectedStatus = 'normal';
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              backgroundColor: cs.surface,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
-              title: Row(
-                children: [
-                  Icon(Icons.add_location_alt, color: cs.primary),
-                  const SizedBox(width: 8),
-                  const Text('Thêm Thùng Rác Mới',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                ],
-              ),
-              content: SizedBox(
-                width: 360,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Tên khu vực',
-                        hintText: 'VD: Khu vực H - Công viên',
-                        prefixIcon: const Icon(Icons.label_outline),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: locationController,
-                      decoration: InputDecoration(
-                        labelText: 'Địa điểm',
-                        hintText: 'VD: Công Viên 29/3',
-                        prefixIcon: const Icon(Icons.place_outlined),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedStatus,
-                      decoration: InputDecoration(
-                        labelText: 'Trạng thái',
-                        prefixIcon: const Icon(Icons.info_outline),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'normal', child: Text('Bình Thường')),
-                        DropdownMenuItem(
-                            value: 'warning', child: Text('Cảnh Báo')),
-                        DropdownMenuItem(
-                            value: 'critical', child: Text('Nguy Hiểm')),
-                        DropdownMenuItem(
-                            value: 'inactive',
-                            child: Text('Ngừng Hoạt Động')),
-                      ],
-                      onChanged: (v) {
-                        setDialogState(() => selectedStatus = v!);
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.gps_fixed,
-                              size: 16,
-                              color: cs.onSurface.withOpacity(0.6)),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Vị trí: ${(posLeft * 100).toStringAsFixed(1)}%, ${(posTop * 100).toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurface.withOpacity(0.6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    setState(() {
-                      _pendingMarkerPosition = null;
-                    });
-                  },
-                  child: const Text('Hủy'),
-                ),
-                FilledButton.icon(
-                  onPressed: () {
-                    _customBinCounter++;
-                    final newId =
-                        'BIN-C${_customBinCounter.toString().padLeft(3, '0')}';
-                    final newBin = BinData(
-                      id: newId,
-                      name: nameController.text.isEmpty
-                          ? 'Khu Vực Mới $newId'
-                          : nameController.text,
-                      location: locationController.text.isEmpty
-                          ? 'Vị trí tùy chỉnh'
-                          : locationController.text,
-                      zone: 'Custom',
-                      status: selectedStatus,
-                      fill: 0,
-                      temp: 0,
-                      co2: 0,
-                      metan: 0,
-                      humidity: 0,
-                      lastUpdate: 'Vừa thêm',
-                      posLeft: posLeft,
-                      posTop: posTop,
-                    );
-                    setState(() {
-                      _allBins.add(newBin);
-                      _pendingMarkerPosition = null;
-                      _isAddingMode = false;
-                      selectedBinId = newId;
-                    });
-                    Navigator.of(ctx).pop();
-                  },
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Thêm Thùng'),
-                ),
-              ],
-            );
-          },
-        );
-      },
->>>>>>> Stashed changes
     );
   }
 
@@ -933,14 +628,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                 child: LinearProgressIndicator(
                   value: bin.fill / 100.0,
                   minHeight: 5,
-<<<<<<< Updated upstream
                   backgroundColor: cs.outline.withValues(alpha: 0.3),
                   valueColor: AlwaysStoppedAnimation(_getStatusColor(bin.status)),
-=======
-                  backgroundColor: cs.outline.withOpacity(0.3),
-                  valueColor:
-                      AlwaysStoppedAnimation(_getStatusColor(bin.status)),
->>>>>>> Stashed changes
                 ),
               ),
               const SizedBox(height: 12),
@@ -1250,14 +939,8 @@ class _DataTile extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: 8),
       decoration: BoxDecoration(
-<<<<<<< Updated upstream
         color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(6),
-=======
-        color: cs.surface.withOpacity(0.8),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cs.outline.withOpacity(0.5)),
->>>>>>> Stashed changes
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1265,7 +948,6 @@ class _DataTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-<<<<<<< Updated upstream
                 Icon(icon, size: 12, color: cs.onSurface.withValues(alpha: 0.5)),
                 const SizedBox(width: 4),
               ] else ...[
@@ -1274,24 +956,15 @@ class _DataTile extends StatelessWidget {
                         fontSize: 9,
                         color: cs.onSurface.withValues(alpha: 0.5))),
                 const SizedBox(width: 4),
-=======
-                Icon(icon, size: 11, color: cs.onSurface.withOpacity(0.5)),
-                const SizedBox(width: 3),
->>>>>>> Stashed changes
               ],
               Expanded(
                 child: Text(
                   label,
                   style: TextStyle(
-<<<<<<< Updated upstream
                     fontSize: 10,
                     fontWeight: 
                     FontWeight.w500,
                     color: cs.onSurface.withValues(alpha: 0.6),
-=======
-                    fontSize: isMobile ? 9 : 11,
-                    color: cs.onSurface.withOpacity(0.5),
->>>>>>> Stashed changes
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),

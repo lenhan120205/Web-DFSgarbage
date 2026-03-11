@@ -88,10 +88,12 @@ class ChartPoint {
   final String time;
   final double temp;
   final int co2;
+  final double metan;
 
   const ChartPoint({
     required this.time,
     required this.temp,
     required this.co2,
+    this.metan = 0,
   });
 }

@@ -197,48 +197,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-<<<<<<< Updated upstream
-=======
-        const SizedBox(height: 16),
-
-        // Tình trạng hệ thống
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: cs.outline.withOpacity(0.5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.monitor_heart_outlined, size: 18, color: AppColors.statusNormal),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Tình Trạng Hệ Thống',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _systemStatusRow(cs, 'Kết nối sensor', 'Hoạt động', AppColors.statusNormal),
-              Divider(color: cs.outline.withOpacity(0.3), height: 16),
-              _systemStatusRow(cs, 'Hệ thống thông gió', 'Đang chạy', AppColors.statusNormal),
-              Divider(color: cs.outline.withOpacity(0.3), height: 16),
-              _systemStatusRow(cs, 'Camera giám sát', '6/7 online', AppColors.statusWarning),
-              Divider(color: cs.outline.withOpacity(0.3), height: 16),
-              _systemStatusRow(cs, 'Uptime hệ thống', '99.2% (30 ngày)', AppColors.statusNormal),
-            ],
-          ),
-        ),
->>>>>>> Stashed changes
       ],
     );
   }
@@ -265,7 +223,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-<<<<<<< Updated upstream
                 Container(
                   width: 8,
                   height: 8,
@@ -273,43 +230,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: statusColor,
-=======
-                Row(
-                  children: [
-                    Text(
-                      bin.id,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'monospace',
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: statusColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${bin.name} — Mức đầy ${bin.fill}% · ${bin.temp}°C',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: cs.onSurface.withOpacity(0.5),
->>>>>>> Stashed changes
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -426,7 +346,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Dòng lịch thu gom
   Widget _scheduleRow(ColorScheme cs, String binId, String location, String time, Color statusColor) {
-<<<<<<< Updated upstream
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
@@ -473,87 +392,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ],
                   ),
-=======
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: statusColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(Icons.delete_outline, size: 18, color: statusColor),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$binId — $location',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                time,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurface.withOpacity(0.5),
->>>>>>> Stashed changes
                 ),
                 Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
               ],
             ),
           ),
         ),
-<<<<<<< Updated upstream
       ),
-=======
-        Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withOpacity(0.3)),
-      ],
-    );
-  }
-
-  /// Dòng tình trạng hệ thống
-  Widget _systemStatusRow(ColorScheme cs, String label, String value, Color statusColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            color: cs.onSurface.withOpacity(0.7),
-          ),
-        ),
-        Row(
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: statusColor,
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: cs.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ],
->>>>>>> Stashed changes
     );
   }
 

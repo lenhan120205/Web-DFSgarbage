@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
+import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
 
 class ControlStation extends StatefulWidget {
@@ -592,56 +593,140 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
-  /// Biểu đồ thống kê kết hợp Nhiệt độ và CO2
+  /// Biểu đồ thống kê — 3 biểu đồ riêng biệt
   Widget _buildStatChart(ColorScheme cs, {required bool isMobile}) {
     final chartData = MockData.chartData;
     if (chartData.isEmpty) return const SizedBox.shrink();
 
-    // Mapping spots
     final tempSpots = chartData.asMap().entries.map((e) {
       return FlSpot(e.key.toDouble(), e.value.temp);
     }).toList();
 
-    // CO2 scaling down for chart (e.g., divided by 10) so it fits in the same general Y range
     final co2Spots = chartData.asMap().entries.map((e) {
-      return FlSpot(e.key.toDouble(), e.value.co2 / 10);
+      return FlSpot(e.key.toDouble(), e.value.co2.toDouble());
     }).toList();
 
+    final metanSpots = chartData.asMap().entries.map((e) {
+      return FlSpot(e.key.toDouble(), e.value.metan);
+    }).toList();
+
+    final charts = [
+      _singleChart(
+        cs: cs,
+        title: 'NHIỆT ĐỘ',
+        unit: '°C',
+        color: AppColors.statusWarning,
+        spots: tempSpots,
+        chartData: chartData,
+        minY: 20,
+        maxY: 40,
+        interval: 5,
+        isMobile: isMobile,
+      ),
+      _singleChart(
+        cs: cs,
+        title: 'CO₂',
+        unit: 'ppm',
+        color: AppColors.statusNormal,
+        spots: co2Spots,
+        chartData: chartData,
+        minY: 0,
+        maxY: 700,
+        interval: 100,
+        isMobile: isMobile,
+      ),
+      _singleChart(
+        cs: cs,
+        title: 'KHÍ METAN',
+        unit: 'ppm',
+        color: const Color(0xFF9C27B0),
+        spots: metanSpots,
+        chartData: chartData,
+        minY: 0,
+        maxY: 3,
+        interval: 0.5,
+        isMobile: isMobile,
+      ),
+    ];
+
+    // Desktop: 3 charts cùng 1 hàng, Mobile: xếp chồng
+    if (isMobile) {
+      return Column(
+        children: charts
+            .map((c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: c,
+                ))
+            .toList(),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: charts
+          .map((c) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: c,
+                ),
+              ))
+          .toList(),
+    );
+  }
+
+  Widget _singleChart({
+    required ColorScheme cs,
+    required String title,
+    required String unit,
+    required Color color,
+    required List<FlSpot> spots,
+    required List<ChartPoint> chartData,
+    required double minY,
+    required double maxY,
+    required double interval,
+    required bool isMobile,
+  }) {
     return _buildCard(
       cs,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'BIỂU ĐỒ THỐNG KÊ (24H)',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface.withValues(alpha: 0.5),
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
-              _chartLegend(AppColors.statusWarning, 'Nhiệt độ (°C)', cs),
-              const SizedBox(width: 16),
-              _chartLegend(AppColors.statusNormal, 'CO₂ (x10 ppm)', cs),
+              Container(
+                width: 8,
+                height: 8,
+                decoration:
+                    BoxDecoration(shape: BoxShape.circle, color: color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$title ($unit)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                    letterSpacing: 0.5,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           SizedBox(
-            height: isMobile ? 200 : 250,
+            height: isMobile ? 180 : 200,
             width: double.infinity,
             child: LineChart(
               LineChartData(
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
-                  horizontalInterval: 10,
+                  horizontalInterval: interval,
                   getDrawingHorizontalLine: (value) {
                     return FlLine(
-                      color: cs.outline.withValues(alpha: 0.2),
+                      color: cs.outline.withValues(alpha: 0.15),
                       strokeWidth: 1,
                     );
                   },
@@ -657,14 +742,16 @@ class _ControlStationState extends State<ControlStation> {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      interval: 10,
-                      reservedSize: 32,
+                      interval: interval,
+                      reservedSize: 36,
                       getTitlesWidget: (value, meta) {
                         return Text(
-                          value.toInt().toString(),
+                          value % 1 == 0
+                              ? value.toInt().toString()
+                              : value.toStringAsFixed(1),
                           style: TextStyle(
                             color: cs.onSurface.withValues(alpha: 0.5),
-                            fontSize: 10,
+                            fontSize: 9,
                           ),
                         );
                       },
@@ -680,13 +767,17 @@ class _ControlStationState extends State<ControlStation> {
                         if (index < 0 || index >= chartData.length) {
                           return const SizedBox();
                         }
+                        // Chỉ hiển thị label chẵn để tránh chồng chéo
+                        if (index % 2 != 0 && index != chartData.length - 1) {
+                          return const SizedBox();
+                        }
                         return Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             chartData[index].time,
                             style: TextStyle(
                               color: cs.onSurface.withValues(alpha: 0.5),
-                              fontSize: 10,
+                              fontSize: 9,
                             ),
                           ),
                         );
@@ -697,61 +788,58 @@ class _ControlStationState extends State<ControlStation> {
                 borderData: FlBorderData(show: false),
                 minX: 0,
                 maxX: (chartData.length - 1).toDouble(),
-                minY: 0,
-                maxY: 50,
+                minY: minY,
+                maxY: maxY,
                 lineBarsData: [
                   LineChartBarData(
-                    spots: tempSpots,
+                    spots: spots,
                     isCurved: true,
-                    color: AppColors.statusWarning,
-                    barWidth: 3,
+                    color: color,
+                    barWidth: 2.5,
                     isStrokeCapRound: true,
-                    dotData: const FlDotData(show: true),
-                    belowBarData: BarAreaData(
+                    dotData: FlDotData(
                       show: true,
-                      color: AppColors.statusWarning.withValues(alpha: 0.1),
+                      getDotPainter: (spot, percent, barData, index) {
+                        return FlDotCirclePainter(
+                          radius: 3,
+                          color: color,
+                          strokeWidth: 1.5,
+                          strokeColor: Colors.white,
+                        );
+                      },
                     ),
-                  ),
-                  LineChartBarData(
-                    spots: co2Spots,
-                    isCurved: true,
-                    color: AppColors.statusNormal,
-                    barWidth: 3,
-                    isStrokeCapRound: true,
-                    dotData: const FlDotData(show: true),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: AppColors.statusNormal.withValues(alpha: 0.1),
+                      color: color.withValues(alpha: 0.08),
                     ),
                   ),
                 ],
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipItems: (touchedSpots) {
+                      return touchedSpots.map((spot) {
+                        final idx = spot.x.toInt();
+                        final time =
+                            idx >= 0 && idx < chartData.length
+                                ? chartData[idx].time
+                                : '';
+                        return LineTooltipItem(
+                          '$time\n${spot.y % 1 == 0 ? spot.y.toInt().toString() : spot.y.toStringAsFixed(1)} $unit',
+                          TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        );
+                      }).toList();
+                    },
+                  ),
+                ),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _chartLegend(Color color, String label, ColorScheme cs) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: cs.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
     );
   }
 }
