@@ -3,6 +3,7 @@ import 'theme/app_theme.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/app_header.dart';
 import 'screens/dashboard_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 void main() {
   runApp(const BSLApp());
@@ -10,6 +11,7 @@ void main() {
 
 class BSLApp extends StatelessWidget {
   const BSLApp({super.key});
+
 
   @override
   Widget build(BuildContext context) {
