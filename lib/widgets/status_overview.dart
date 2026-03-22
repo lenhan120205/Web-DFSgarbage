@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
+import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
 
 class StatusOverview extends StatelessWidget {
-  const StatusOverview({super.key});
+  final List<BinData> bins;
+
+  const StatusOverview({super.key, this.bins = MockData.bins});
 
   Color _getStatusColor(String color) {
     switch (color) {
@@ -23,26 +26,64 @@ class StatusOverview extends StatelessWidget {
       case 'critical':
         return Icons.error_outline;
       default:
-        if (color == 'normal') return Icons.check_circle_outline;
-        return Icons.recycling;
+        return Icons.check_circle_outline;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final stats = MockData.stats;
+    final total = bins.length;
+    final active = bins.where((b) => b.status != 'inactive').length;
+    final warning = bins.where((b) => b.status == 'warning').length;
+    final critical = bins.where((b) => b.status == 'critical').length;
+    final normal = bins.where((b) => b.status == 'normal').length;
+    final health =
+        total == 0 ? 0 : ((normal / total) * 100).clamp(0, 100).toDouble();
+
+    final stats = <StatItem>[
+      StatItem(
+        label: 'Thung Hoat Dong',
+        value: '$active',
+        subtext:
+            total == 0
+                ? 'Khong co du lieu'
+                : '$active/$total thung dang hoat dong',
+        color: 'normal',
+      ),
+      StatItem(
+        label: 'Thung Canh Bao',
+        value: '$warning',
+        subtext: warning == 0 ? 'Khong co canh bao' : 'Can thu gom som',
+        color: warning > 0 ? 'warning' : 'normal',
+      ),
+      StatItem(
+        label: 'Thung Day Rac',
+        value: '$critical',
+        subtext: critical == 0 ? 'An toan' : 'Can xu ly ngay',
+        color: critical > 0 ? 'critical' : 'normal',
+      ),
+      StatItem(
+        label: 'Hieu Suat He Thong',
+        value: '${health.toStringAsFixed(1)}%',
+        subtext: 'Ty le trang thai binh thuong',
+        color:
+            health >= 85 ? 'normal' : (health >= 60 ? 'warning' : 'critical'),
+      ),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 900
-            ? 4
-            : constraints.maxWidth > 600
+        final crossAxisCount =
+            constraints.maxWidth > 900
+                ? 4
+                : constraints.maxWidth > 600
                 ? 2
                 : 1;
-        final cardHeight = crossAxisCount >= 4
-            ? 132.0
-            : crossAxisCount == 2
+        final cardHeight =
+            crossAxisCount >= 4
+                ? 132.0
+                : crossAxisCount == 2
                 ? 124.0
                 : 116.0;
 
@@ -59,12 +100,8 @@ class StatusOverview extends StatelessWidget {
           itemBuilder: (context, index) {
             final stat = stats[index];
             final statusColor = _getStatusColor(stat.color);
-            IconData icon;
-            if (index == 3) {
-              icon = Icons.recycling;
-            } else {
-              icon = _getStatusIcon(stat.color);
-            }
+            final icon =
+                index == 3 ? Icons.recycling : _getStatusIcon(stat.color);
 
             return Container(
               padding: const EdgeInsets.all(16),
@@ -128,4 +165,3 @@ class StatusOverview extends StatelessWidget {
     );
   }
 }
-

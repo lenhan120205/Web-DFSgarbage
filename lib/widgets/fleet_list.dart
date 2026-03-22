@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
+import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
 
 typedef NavigateCallback = void Function(String id);
 
 class FleetList extends StatelessWidget {
   final NavigateCallback? onNavigateToControl;
+  final List<BinData> bins;
 
-  const FleetList({super.key, this.onNavigateToControl});
+  const FleetList({
+    super.key,
+    this.onNavigateToControl,
+    this.bins = MockData.bins,
+  });
 
   Color _getStatusColor(String status) {
     switch (status) {
@@ -69,7 +75,7 @@ class FleetList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final fleetData = MockData.bins;
+    final fleetData = bins;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
@@ -79,85 +85,94 @@ class FleetList extends StatelessWidget {
         // Title
         isMobile
             ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Danh Sách Thùng',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Danh Sách Thùng',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Giám sát thực tế tất cả các thùng',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: cs.onSurface.withOpacity(0.5),
-                    ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Giám sát thực tế tất cả các thùng',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurface.withOpacity(0.5),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {},
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: cs.primary,
-                        foregroundColor: cs.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                        elevation: 0,
-                      ),
-                      child: const Text('Xuất Báo Cáo',
-                          style: TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w500)),
-                    ),
-                  ),
-                ],
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Danh Sách Thùng',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Giám sát thực tế tất cả các thùng',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: cs.onSurface.withOpacity(0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                  ElevatedButton(
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
                     onPressed: () {},
                     style: ElevatedButton.styleFrom(
                       backgroundColor: cs.primary,
                       foregroundColor: cs.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       elevation: 0,
                     ),
-                    child: const Text('Xuất Báo Cáo',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w500)),
+                    child: const Text(
+                      'Xuất Báo Cáo',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
+            )
+            : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Danh Sách Thùng',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Giám sát thực tế tất cả các thùng',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: cs.onSurface.withOpacity(0.5),
+                      ),
+                    ),
+                  ],
+                ),
+                ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: cs.primary,
+                    foregroundColor: cs.onPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Xuất Báo Cáo',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
         const SizedBox(height: 16),
 
         // Mobile: card list / Desktop: table
@@ -172,165 +187,191 @@ class FleetList extends StatelessWidget {
   /// Mobile: danh sách dạng Card
   Widget _buildMobileCardList(ColorScheme cs, List fleetData) {
     return Column(
-      children: fleetData.asMap().entries.map((entry) {
-        final bin = entry.value;
-        final statusColor = _getStatusColor(bin.status);
+      children:
+          fleetData.asMap().entries.map((entry) {
+            final bin = entry.value;
+            final statusColor = _getStatusColor(bin.status);
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                if (onNavigateToControl != null) {
-                  onNavigateToControl!(bin.id);
-                }
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: cs.surface,
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    if (onNavigateToControl != null) {
+                      onNavigateToControl!(bin.id);
+                    }
+                  },
                   borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: cs.outline.withValues(alpha: 0.5)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                // Top row: ID + status
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: cs.outline.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(_getStatusIcon(bin.status),
-                            size: 16, color: statusColor),
-                        const SizedBox(width: 8),
+                        // Top row: ID + status
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  _getStatusIcon(bin.status),
+                                  size: 16,
+                                  color: statusColor,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  bin.id,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: 'monospace',
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _getStatusLabel(bin.status),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Location + zone
                         Text(
-                          bin.id,
+                          bin.location.isNotEmpty ? bin.location : bin.name,
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'monospace',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                             color: cs.onSurface,
                           ),
                         ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _getStatusLabel(bin.status),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: statusColor,
+                        const SizedBox(height: 10),
+
+                        // Fill level progress
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Mức đầy',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurface.withOpacity(0.5),
+                              ),
+                            ),
+                            Text(
+                              '${bin.fill}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: bin.fill / 100.0,
+                            minHeight: 6,
+                            backgroundColor: cs.outline.withOpacity(0.3),
+                            valueColor: AlwaysStoppedAnimation(statusColor),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
 
-                // Location + zone
-                Text(
-                  bin.location.isNotEmpty ? bin.location : bin.name,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Fill level progress
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Mức đầy',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                cs.onSurface.withOpacity(0.5))),
-                    Text('${bin.fill}%',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface)),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: bin.fill / 100.0,
-                    minHeight: 6,
-                    backgroundColor: cs.outline.withOpacity(0.3),
-                    valueColor: AlwaysStoppedAnimation(statusColor),
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Bottom row: temp, methane + last update
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.thermostat_outlined,
-                            size: 14,
-                            color:
-                                cs.onSurface.withOpacity(0.5)),
-                        const SizedBox(width: 4),
-                        Text('${bin.temp}°C',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: _getTempColor(bin.temp, cs))),
-                        const SizedBox(width: 12),
-                        Icon(Icons.co2_outlined,
-                            size: 14,
-                            color:
-                                cs.onSurface.withValues(alpha: 0.5)),
-                        const SizedBox(width: 4),
-                        Text('${bin.co2} ppm',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: _getCo2Color(bin.co2, cs))),
-                        const SizedBox(width: 12),
-                        Icon(Icons.cloud_outlined,
-                            size: 14,
-                            color:
-                                cs.onSurface.withValues(alpha: 0.5)),
-                        const SizedBox(width: 4),
-                        Text('${bin.metan} ppm',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: _getMethaneColor(bin.metan, cs))),
+                        // Bottom row: temp, methane + last update
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.thermostat_outlined,
+                                  size: 14,
+                                  color: cs.onSurface.withOpacity(0.5),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${bin.temp}°C',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: _getTempColor(bin.temp, cs),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Icon(
+                                  Icons.co2_outlined,
+                                  size: 14,
+                                  color: cs.onSurface.withValues(alpha: 0.5),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${bin.co2} ppm',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: _getCo2Color(bin.co2, cs),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Icon(
+                                  Icons.cloud_outlined,
+                                  size: 14,
+                                  color: cs.onSurface.withValues(alpha: 0.5),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${bin.metan} ppm',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: _getMethaneColor(bin.metan, cs),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              bin.lastUpdate,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurface.withOpacity(0.5),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-                    Text(bin.lastUpdate,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurface
-                                .withOpacity(0.5))),
-                  ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        ),
-      );
-      }).toList(),
+              ),
+            );
+          }).toList(),
     );
   }
 
@@ -347,8 +388,7 @@ class FleetList extends StatelessWidget {
         children: [
           // Table header
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             color: cs.surfaceContainerHighest,
             child: Row(
               children: [
@@ -378,15 +418,18 @@ class FleetList extends StatelessWidget {
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 14),
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
-                    border: isLast
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                                color:
-                                    cs.outline.withValues(alpha: 0.3)),
-                          ),
+                    border:
+                        isLast
+                            ? null
+                            : Border(
+                              bottom: BorderSide(
+                                color: cs.outline.withValues(alpha: 0.3),
+                              ),
+                            ),
                   ),
                   child: Row(
                     children: [
@@ -426,33 +469,29 @@ class FleetList extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: Padding(
-                          padding: const EdgeInsets.only(
-                              left: 12, right: 12),
+                          padding: const EdgeInsets.only(left: 12, right: 12),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 '${bin.fill}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: cs.onSurface
-                                      .withValues(alpha: 0.5),
+                                  color: cs.onSurface.withValues(alpha: 0.5),
                                 ),
                               ),
                               const SizedBox(height: 4),
                               ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(4),
                                 child: LinearProgressIndicator(
                                   value: bin.fill / 100.0,
                                   minHeight: 6,
-                                  backgroundColor: cs.outline
-                                      .withValues(alpha: 0.3),
-                                  valueColor:
-                                      AlwaysStoppedAnimation(
-                                          _getStatusColor(
-                                              bin.status)),
+                                  backgroundColor: cs.outline.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                  valueColor: AlwaysStoppedAnimation(
+                                    _getStatusColor(bin.status),
+                                  ),
                                 ),
                               ),
                             ],
@@ -498,8 +537,7 @@ class FleetList extends StatelessWidget {
                           bin.lastUpdate,
                           style: TextStyle(
                             fontSize: 12,
-                            color: cs.onSurface
-                                .withValues(alpha: 0.5),
+                            color: cs.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
                       ),
@@ -534,4 +572,3 @@ class FleetList extends StatelessWidget {
     );
   }
 }
-

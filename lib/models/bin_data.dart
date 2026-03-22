@@ -33,6 +33,54 @@ class BinData {
     this.posTop = 0,
   });
 
+  factory BinData.fromMap(Map<String, dynamic> map, {String? fallbackId}) {
+    return BinData(
+      id: _asString(map['id']) ?? fallbackId ?? 'BIN-UNKNOWN',
+      name:
+          _asString(map['name']) ??
+          _asString(map['location']) ??
+          fallbackId ??
+          'Unknown bin',
+      location: _asString(map['location']) ?? _asString(map['name']) ?? '',
+      zone: _asString(map['zone']) ?? _asString(map['area']) ?? '',
+      lat: _asDouble(map['lat'] ?? map['latitude']),
+      lng: _asDouble(map['lng'] ?? map['longitude']),
+      status: _asString(map['status']) ?? 'normal',
+      fill: _asInt(map['fill'] ?? map['fillLevel'] ?? map['level']),
+      temp: _asDouble(map['temp'] ?? map['temperature']),
+      co2: _asInt(map['co2'] ?? map['co2ppm']),
+      metan: _asDouble(map['metan'] ?? map['methane'] ?? map['ch4']),
+      humidity: _asDouble(map['humidity']),
+      lastUpdate:
+          _asString(
+            map['lastUpdate'] ?? map['updatedAt'] ?? map['timestamp'],
+          ) ??
+          '',
+      posLeft: _asDouble(map['posLeft']),
+      posTop: _asDouble(map['posTop']),
+    );
+  }
+
+  static String? _asString(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    return value.toString();
+  }
+
+  static int _asInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is int) return value;
+    if (value is double) return value.round();
+    return int.tryParse(value.toString()) ?? fallback;
+  }
+
+  static double _asDouble(dynamic value, {double fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    return double.tryParse(value.toString()) ?? fallback;
+  }
+
   BinData copyWith({
     String? id,
     String? name,

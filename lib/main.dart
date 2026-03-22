@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/app_header.dart';
 import 'screens/dashboard_screen.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const BSLApp());
 }
 
 class BSLApp extends StatelessWidget {
   const BSLApp({super.key});
-
 
   @override
   Widget build(BuildContext context) {
@@ -45,17 +47,18 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       key: _scaffoldKey,
       // Drawer cho mobile
-      drawer: isMobile
-          ? Drawer(
-              child: AppSidebar(
-                selectedIndex: _sidebarIndex,
-                onItemSelected: (index) {
-                  setState(() => _sidebarIndex = index);
-                  Navigator.of(context).pop(); // đóng drawer
-                },
-              ),
-            )
-          : null,
+      drawer:
+          isMobile
+              ? Drawer(
+                child: AppSidebar(
+                  selectedIndex: _sidebarIndex,
+                  onItemSelected: (index) {
+                    setState(() => _sidebarIndex = index);
+                    Navigator.of(context).pop(); // đóng drawer
+                  },
+                ),
+              )
+              : null,
       body: Stack(
         children: [
           Row(
@@ -64,8 +67,8 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!isMobile)
                 AppSidebar(
                   selectedIndex: _sidebarIndex,
-                  onItemSelected: (index) =>
-                      setState(() => _sidebarIndex = index),
+                  onItemSelected:
+                      (index) => setState(() => _sidebarIndex = index),
                 ),
 
               // Main area
@@ -74,17 +77,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     // Header (truyền callback mở drawer)
                     AppHeader(
-                      onMenuTap: isMobile
-                          ? () => _scaffoldKey.currentState?.openDrawer()
-                          : null,
+                      onMenuTap:
+                          isMobile
+                              ? () => _scaffoldKey.currentState?.openDrawer()
+                              : null,
                     ),
 
                     // Content
                     Expanded(
                       child: DashboardScreen(
                         activeViewIndex: _sidebarIndex,
-                        onViewChanged: (index) =>
-                            setState(() => _sidebarIndex = index),
+                        onViewChanged:
+                            (index) => setState(() => _sidebarIndex = index),
                       ),
                     ),
                   ],
@@ -137,9 +141,8 @@ class _NotificationOverlayState extends State<_NotificationOverlay> {
     if (_notifications.isEmpty) return const SizedBox.shrink();
 
     final cs = Theme.of(context).colorScheme;
-    final notifWidth = widget.isMobile
-        ? MediaQuery.of(context).size.width - 32
-        : 360.0;
+    final notifWidth =
+        widget.isMobile ? MediaQuery.of(context).size.width - 32 : 360.0;
 
     return Positioned(
       top: widget.isMobile ? 12 : 80,
@@ -147,88 +150,91 @@ class _NotificationOverlayState extends State<_NotificationOverlay> {
       left: widget.isMobile ? 16 : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
-        children: _notifications.map((notif) {
-          final isC = notif.type == 'critical';
-          final color = isC
-              ? const Color(0xFFEF4444)
-              : const Color(0xFFF59E0B);
+        children:
+            _notifications.map((notif) {
+              final isC = notif.type == 'critical';
+              final color =
+                  isC ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
 
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: notifWidth,
-              padding: EdgeInsets.all(widget.isMobile ? 12 : 16),
-              decoration: BoxDecoration(
-                color: cs.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withOpacity(0.4)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  width: notifWidth,
+                  padding: EdgeInsets.all(widget.isMobile ? 12 : 16),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: color.withOpacity(0.4)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.08),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.only(top: 6),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          notif.title,
-                          style: TextStyle(
-                            fontSize: widget.isMobile ? 12 : 13,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
-                          ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(top: 6),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: color,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          notif.message,
-                          style: TextStyle(
-                            fontSize: widget.isMobile ? 11 : 12,
-                            color: cs.onSurface.withOpacity(0.6),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: () => _dismiss(notif.id),
-                          child: Text(
-                            'Xử Lý Ngay →',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: color,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              notif.title,
+                              style: TextStyle(
+                                fontSize: widget.isMobile ? 12 : 13,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                            Text(
+                              notif.message,
+                              style: TextStyle(
+                                fontSize: widget.isMobile ? 11 : 12,
+                                color: cs.onSurface.withOpacity(0.6),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            GestureDetector(
+                              onTap: () => _dismiss(notif.id),
+                              child: Text(
+                                'Xử Lý Ngay →',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      GestureDetector(
+                        onTap: () => _dismiss(notif.id),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: cs.onSurface.withOpacity(0.4),
+                        ),
+                      ),
+                    ],
                   ),
-                  GestureDetector(
-                    onTap: () => _dismiss(notif.id),
-                    child: Icon(Icons.close, size: 16,
-                        color: cs.onSurface.withOpacity(0.4)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
+                ),
+              );
+            }).toList(),
       ),
     );
   }
@@ -247,4 +253,3 @@ class _NotificationItem {
     required this.type,
   });
 }
-

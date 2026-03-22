@@ -8,8 +8,14 @@ import '../theme/app_theme.dart';
 class SmartMap extends StatefulWidget {
   final void Function(String binId)? onNavigateToControl;
   final String? initialBinId;
+  final List<BinData> bins;
 
-  const SmartMap({super.key, this.onNavigateToControl, this.initialBinId});
+  const SmartMap({
+    super.key,
+    this.onNavigateToControl,
+    this.initialBinId,
+    this.bins = MockData.bins,
+  });
 
   @override
   State<SmartMap> createState() => _SmartMapState();
@@ -30,7 +36,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     selectedBinId = widget.initialBinId;
-    _allBins = List<BinData>.from(MockData.bins);
+    _allBins = List<BinData>.from(widget.bins);
     _rippleController = AnimationController(
       duration: const Duration(milliseconds: 2000),
       vsync: this,
@@ -52,9 +58,18 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(covariant SmartMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.bins != widget.bins) {
+      _allBins = List<BinData>.from(widget.bins);
+      if (selectedBinId != null &&
+          !_allBins.any((bin) => bin.id == selectedBinId)) {
+        selectedBinId = null;
+      }
+    }
+
     if (widget.initialBinId != null &&
         widget.initialBinId != oldWidget.initialBinId) {
-      final bin = _allBins.where((b) => b.id == widget.initialBinId).firstOrNull;
+      final bin =
+          _allBins.where((b) => b.id == widget.initialBinId).firstOrNull;
       if (bin != null) {
         setState(() => selectedBinId = bin.id);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -103,13 +118,14 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
     final bins = _allBins;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
-    final selectedBin = selectedBinId != null
-        ? bins.where((b) => b.id == selectedBinId).firstOrNull
-        : null;
+    final selectedBin =
+        selectedBinId != null
+            ? bins.where((b) => b.id == selectedBinId).firstOrNull
+            : null;
 
     final popupWidth = isMobile ? 260.0 : 300.0;
     // Tăng kích thước height để popup đủ chỗ không bị tràn nội dung
-    final popupEstimatedHeight = isMobile ? 310.0 : 360.0; 
+    final popupEstimatedHeight = isMobile ? 310.0 : 360.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -121,9 +137,10 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final mapWidth = constraints.maxWidth;
-          final mapHeight = constraints.maxHeight > 0
-              ? constraints.maxHeight
-              : (isMobile ? 400.0 : 500.0);
+          final mapHeight =
+              constraints.maxHeight > 0
+                  ? constraints.maxHeight
+                  : (isMobile ? 400.0 : 500.0);
 
           return SizedBox(
             width: mapWidth,
@@ -188,18 +205,22 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                                       animation: _rippleAnimation,
                                       builder: (context, child) {
                                         return Container(
-                                          width: markerSize *
+                                          width:
+                                              markerSize *
                                               (0.6 +
                                                   _rippleAnimation.value * 0.4),
-                                          height: markerSize *
+                                          height:
+                                              markerSize *
                                               (0.6 +
                                                   _rippleAnimation.value * 0.4),
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             border: Border.all(
                                               color: statusColor.withValues(
-                                                alpha: 0.4 *
-                                                    (1 - _rippleAnimation.value),
+                                                alpha:
+                                                    0.4 *
+                                                    (1 -
+                                                        _rippleAnimation.value),
                                               ),
                                               width: 2,
                                             ),
@@ -212,35 +233,48 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                                     height: dotSize,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isInactive
-                                          ? statusColor.withValues(alpha: 0.8) // Nền xanh/đỏ nhạt, nhưng inactive đậm hẳn
-                                          : statusColor.withValues(alpha: 0.15),
+                                      color:
+                                          isInactive
+                                              ? statusColor.withValues(
+                                                alpha: 0.8,
+                                              ) // Nền xanh/đỏ nhạt, nhưng inactive đậm hẳn
+                                              : statusColor.withValues(
+                                                alpha: 0.15,
+                                              ),
                                       border: Border.all(
-                                        color: isInactive ? Colors.white : statusColor,
+                                        color:
+                                            isInactive
+                                                ? Colors.white
+                                                : statusColor,
                                         width: isInactive ? 1.5 : 2,
                                       ),
-                                      boxShadow: isInactive
-                                          ? [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(alpha: 0.3),
-                                                blurRadius: 4,
-                                              )
-                                            ]
-                                          : null,
+                                      boxShadow:
+                                          isInactive
+                                              ? [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.3),
+                                                  blurRadius: 4,
+                                                ),
+                                              ]
+                                              : null,
                                     ),
                                     child: Center(
-                                      child: isInactive
-                                          ? Icon(Icons.wifi_off,
-                                              size: isMobile ? 14 : 18,
-                                              color: Colors.white) // Chuyển icon sang trắng nổi bật
-                                          : Container(
-                                              width: innerDot,
-                                              height: innerDot,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: statusColor,
+                                      child:
+                                          isInactive
+                                              ? Icon(
+                                                Icons.wifi_off,
+                                                size: isMobile ? 14 : 18,
+                                                color: Colors.white,
+                                              ) // Chuyển icon sang trắng nổi bật
+                                              : Container(
+                                                width: innerDot,
+                                                height: innerDot,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: statusColor,
+                                                ),
                                               ),
-                                            ),
                                     ),
                                   ),
                                   if (selectedBinId == bin.id)
@@ -271,8 +305,11 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                                 color: cs.primary.withValues(alpha: 0.2),
                                 border: Border.all(color: cs.primary, width: 2),
                               ),
-                              child: Icon(Icons.add_location,
-                                  size: 20, color: cs.primary),
+                              child: Icon(
+                                Icons.add_location,
+                                size: 20,
+                                color: cs.primary,
+                              ),
                             ),
                           ),
                       ],
@@ -314,8 +351,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         backgroundColor: cs.surface,
                         onPressed: () {
                           _mapController.move(
-                              _mapController.camera.center,
-                              _mapController.camera.zoom + 1);
+                            _mapController.camera.center,
+                            _mapController.camera.zoom + 1,
+                          );
                         },
                         child: Icon(Icons.add, color: cs.onSurface),
                       ),
@@ -325,8 +363,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         backgroundColor: cs.surface,
                         onPressed: () {
                           _mapController.move(
-                              _mapController.camera.center,
-                              _mapController.camera.zoom - 1);
+                            _mapController.camera.center,
+                            _mapController.camera.zoom - 1,
+                          );
                         },
                         child: Icon(Icons.remove, color: cs.onSurface),
                       ),
@@ -346,7 +385,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color: cs.primary,
                             borderRadius: BorderRadius.circular(8),
@@ -361,8 +402,11 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.touch_app,
-                                  size: 16, color: cs.onPrimary),
+                              Icon(
+                                Icons.touch_app,
+                                size: 16,
+                                color: cs.onPrimary,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 'Nhấn vào bản đồ để đặt thùng',
@@ -410,9 +454,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                                   _isAddingMode
                                       ? Icons.close
                                       : Icons.add_location_alt,
-                                  color: _isAddingMode
-                                      ? cs.onError
-                                      : cs.onPrimary,
+                                  color:
+                                      _isAddingMode ? cs.onError : cs.onPrimary,
                                   size: 20,
                                 ),
                                 if (_isAddingMode) ...[
@@ -488,7 +531,11 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
           _legendItem(cs, AppColors.statusCritical, 'Đã đầy rác', Icons.circle),
           const SizedBox(height: 4),
           _legendItem(
-              cs, const Color(0xFF616161), 'Ngừng hoạt động', Icons.wifi_off),
+            cs,
+            const Color(0xFF616161),
+            'Ngừng hoạt động',
+            Icons.wifi_off,
+          ),
         ],
       ),
     );
@@ -565,10 +612,13 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: _getStatusColor(bin.status)
-                                    .withOpacity(0.15),
+                                color: _getStatusColor(
+                                  bin.status,
+                                ).withOpacity(0.15),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -611,15 +661,21 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Mức Độ Đầy',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withOpacity(0.5))),
-                  Text('${bin.fill}%',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface)),
+                  Text(
+                    'Mức Độ Đầy',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: cs.onSurface.withOpacity(0.5),
+                    ),
+                  ),
+                  Text(
+                    '${bin.fill}%',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 5),
@@ -629,7 +685,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   value: bin.fill / 100.0,
                   minHeight: 5,
                   backgroundColor: cs.outline.withValues(alpha: 0.3),
-                  valueColor: AlwaysStoppedAnimation(_getStatusColor(bin.status)),
+                  valueColor: AlwaysStoppedAnimation(
+                    _getStatusColor(bin.status),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -696,15 +754,20 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         backgroundColor: cs.primary,
                         foregroundColor: cs.onPrimary,
                         padding: EdgeInsets.symmetric(
-                            vertical: isMobile ? 10 : 12),
+                          vertical: isMobile ? 10 : 12,
+                        ),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         elevation: 0,
                       ),
-                      child: Text('Xem Chi Tiết',
-                          style: TextStyle(
-                              fontSize: isMobile ? 12 : 13,
-                              fontWeight: FontWeight.w500)),
+                      child: Text(
+                        'Xem Chi Tiết',
+                        style: TextStyle(
+                          fontSize: isMobile ? 12 : 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ),
                   ),
                   if (bin.id.startsWith('BIN-C')) ...[
@@ -716,10 +779,14 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         style: IconButton.styleFrom(
                           backgroundColor: cs.error.withOpacity(0.1),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        icon: Icon(Icons.delete_outline,
-                            size: 18, color: cs.error),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: cs.error,
+                        ),
                       ),
                     ),
                   ],
@@ -746,14 +813,16 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
             return AlertDialog(
               backgroundColor: cs.surface,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: Row(
                 children: [
                   Icon(Icons.add_location_alt, color: cs.primary),
                   const SizedBox(width: 8),
-                  const Text('Thêm Thùng Rác Mới',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Thêm Thùng Rác Mới',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                 ],
               ),
               content: SizedBox(
@@ -768,7 +837,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         hintText: 'VD: Khu vực H - Công viên',
                         prefixIcon: const Icon(Icons.label_outline),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -779,7 +849,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         hintText: 'VD: Công Viên 29/3',
                         prefixIcon: const Icon(Icons.place_outlined),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -789,17 +860,26 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         labelText: 'Trạng thái',
                         prefixIcon: const Icon(Icons.info_outline),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'normal', child: Text('Bình Thường')),
+                          value: 'normal',
+                          child: Text('Bình Thường'),
+                        ),
                         DropdownMenuItem(
-                            value: 'warning', child: Text('Gần Đầy')),
+                          value: 'warning',
+                          child: Text('Gần Đầy'),
+                        ),
                         DropdownMenuItem(
-                            value: 'critical', child: Text('Đã Đầy Rác')),
+                          value: 'critical',
+                          child: Text('Đã Đầy Rác'),
+                        ),
                         DropdownMenuItem(
-                            value: 'inactive', child: Text('Ngừng Hoạt Động')),
+                          value: 'inactive',
+                          child: Text('Ngừng Hoạt Động'),
+                        ),
                       ],
                       onChanged: (v) {
                         setDialogState(() => selectedStatus = v!);
@@ -814,18 +894,20 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.gps_fixed,
-                              size: 16,
-                              color: cs.onSurface.withValues(alpha: 0.6)),
+                          Icon(
+                            Icons.gps_fixed,
+                            size: 16,
+                            color: cs.onSurface.withValues(alpha: 0.6),
+                          ),
                           const SizedBox(width: 8),
                           Flexible(
-			    child: Text(
+                            child: Text(
                               'Tọa độ: ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: cs.onSurface.withValues(alpha: 0.6),
                               ),
-			    ),
+                            ),
                           ),
                         ],
                       ),
@@ -850,12 +932,14 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                         'BIN-C${_customBinCounter.toString().padLeft(3, '0')}';
                     final newBin = BinData(
                       id: newId,
-                      name: nameController.text.isEmpty
-                          ? 'Khu Vực Mới $newId'
-                          : nameController.text,
-                      location: locationController.text.isEmpty
-                          ? 'Vị trí tùy chỉnh'
-                          : locationController.text,
+                      name:
+                          nameController.text.isEmpty
+                              ? 'Khu Vực Mới $newId'
+                              : nameController.text,
+                      location:
+                          locationController.text.isEmpty
+                              ? 'Vị trí tùy chỉnh'
+                              : locationController.text,
                       zone: 'Custom',
                       status: selectedStatus,
                       fill: 0,
@@ -875,7 +959,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                     });
                     // Tự động center map về vị trí mới thêm
                     _mapController.move(
-                        LatLng(newBin.lat, newBin.lng), _mapController.camera.zoom);
+                      LatLng(newBin.lat, newBin.lng),
+                      _mapController.camera.zoom,
+                    );
                     Navigator.of(ctx).pop();
                   },
                   icon: const Icon(Icons.check, size: 18),
@@ -892,29 +978,30 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   void _confirmDeleteBin(BinData bin) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận xóa'),
-        content: Text('Xóa ${bin.name} khỏi bản đồ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Hủy'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Xác nhận xóa'),
+            content: Text('Xóa ${bin.name} khỏi bản đồ?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _allBins.removeWhere((b) => b.id == bin.id);
+                    selectedBinId = null;
+                  });
+                  Navigator.of(ctx).pop();
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                child: const Text('Xóa'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              setState(() {
-                _allBins.removeWhere((b) => b.id == bin.id);
-                selectedBinId = null;
-              });
-              Navigator.of(ctx).pop();
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -948,13 +1035,20 @@ class _DataTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 12, color: cs.onSurface.withValues(alpha: 0.5)),
+                Icon(
+                  icon,
+                  size: 12,
+                  color: cs.onSurface.withValues(alpha: 0.5),
+                ),
                 const SizedBox(width: 4),
               ] else ...[
-                Text('CHỈ SỐ',
-                    style: TextStyle(
-                        fontSize: 9,
-                        color: cs.onSurface.withValues(alpha: 0.5))),
+                Text(
+                  'CHỈ SỐ',
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
                 const SizedBox(width: 4),
               ],
               Expanded(
@@ -962,8 +1056,7 @@ class _DataTile extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight: 
-                    FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                     color: cs.onSurface.withValues(alpha: 0.6),
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -986,4 +1079,3 @@ class _DataTile extends StatelessWidget {
     );
   }
 }
-

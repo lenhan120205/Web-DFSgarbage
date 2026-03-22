@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:firebase_database/firebase_database.dart';
 import '../data/mock_data.dart';
+import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/status_overview.dart';
 import '../widgets/smart_map.dart';
@@ -22,7 +26,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   // 0=Tổng Quan, 1=Map, 2=Fleet, 3=Control
-  int get activeView => widget.activeViewIndex.clamp(0, 3);
+  int get activeView => widget.activeViewIndex.clamp(0, 3).toInt();
   String? _controlBinId;
   String? _mapBinId;
 
@@ -31,11 +35,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
-    // Map tab: full-height layout (không scroll)
+    if (!_supportsRealtimeDatabase()) {
+      return _buildDashboardView(isMobile: isMobile, bins: MockData.bins);
+    }
+
+    return StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instance.ref('devices').onValue,
+      builder: (context, snapshot) {
+        final firebaseBins =
+            snapshot.hasData
+                ? _parseFirebaseBins(snapshot.data?.snapshot.value)
+                : const <BinData>[];
+        final bins = firebaseBins.isNotEmpty ? firebaseBins : MockData.bins;
+        return _buildDashboardView(isMobile: isMobile, bins: bins);
+      },
+    );
+  }
+
+  Widget _buildDashboardView({
+    required bool isMobile,
+    required List<BinData> bins,
+  }) {
     if (activeView == 1) {
       return Padding(
         padding: EdgeInsets.all(isMobile ? 12 : 24),
         child: SmartMap(
+          bins: bins,
           initialBinId: _mapBinId,
           onNavigateToControl: (binId) {
             setState(() => _controlBinId = binId);
@@ -45,56 +70,219 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    // Các tab khác: scrollable
     return SingleChildScrollView(
       padding: EdgeInsets.all(isMobile ? 12 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (activeView == 0) ...[
-            const StatusOverview(),
+            StatusOverview(bins: bins),
             SizedBox(height: isMobile ? 16 : 24),
           ],
-          _buildPageContent(isMobile),
+          _buildPageContent(isMobile, bins),
           const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _buildPageContent(bool isMobile) {
+  Widget _buildPageContent(bool isMobile, List<BinData> bins) {
     switch (activeView) {
       case 0:
-        return _buildDashboardHome(isMobile);
+        return _buildDashboardHome(isMobile, bins);
       case 2:
-      return FleetList(
-        onNavigateToControl: (binId) {
-          setState(() => _controlBinId = binId);
-          widget.onViewChanged(3);
-        },
-      );
+        return FleetList(
+          bins: bins,
+          onNavigateToControl: (binId) {
+            setState(() => _controlBinId = binId);
+            widget.onViewChanged(3);
+          },
+        );
       case 3:
-        return ControlStation(initialBinId: _controlBinId);
+        return ControlStation(bins: bins, initialBinId: _controlBinId);
       default:
-        return _buildDashboardHome(isMobile);
+        return _buildDashboardHome(isMobile, bins);
     }
   }
 
-  /// ★ Trang Tổng Quan — Dashboard chính: chỉ Quick Summary
-  Widget _buildDashboardHome(bool isMobile) {
-    return _buildQuickSummary();
+  Widget _buildDashboardHome(bool isMobile, List<BinData> bins) {
+    return _buildQuickSummary(bins);
+  }
+
+  bool _supportsRealtimeDatabase() {
+    if (kIsWeb) return true;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+  }
+
+  Map<String, dynamic> _toStringDynamicMap(dynamic value) {
+    if (value is! Map) return const <String, dynamic>{};
+    return value.map((key, val) => MapEntry(key.toString(), val));
+  }
+
+  String _asString(dynamic value, {String fallback = ''}) {
+    if (value == null) return fallback;
+    final str = value.toString().trim();
+    return str.isEmpty ? fallback : str;
+  }
+
+  int _asInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is int) return value;
+    if (value is double) return value.round();
+    return int.tryParse(value.toString()) ?? fallback;
+  }
+
+  double _asDouble(dynamic value, {double fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    return double.tryParse(value.toString()) ?? fallback;
+  }
+
+  bool _asBool(dynamic value, {bool fallback = false}) {
+    if (value == null) return fallback;
+    if (value is bool) return value;
+    final normalized = value.toString().toLowerCase();
+    if (normalized == 'true') return true;
+    if (normalized == 'false') return false;
+    return fallback;
+  }
+
+  double _fallbackLat(String seed) {
+    final hash = seed.codeUnits.fold<int>(0, (acc, x) => acc + x);
+    return 16.0544 + ((hash % 20) - 10) / 1000.0;
+  }
+
+  double _fallbackLng(String seed) {
+    final hash = seed.codeUnits.fold<int>(0, (acc, x) => acc + x * 3);
+    return 108.2022 + ((hash % 20) - 10) / 1000.0;
+  }
+
+  BinData _binFromDeviceNode(
+    String deviceKey,
+    Map<String, dynamic> deviceData,
+  ) {
+    final current = _toStringDynamicMap(deviceData['current_bin_status']);
+    final deviceInfo = _toStringDynamicMap(current['device']);
+    final measurements = _toStringDynamicMap(current['measurements']);
+    final status = _toStringDynamicMap(current['status']);
+    final locationNode = _toStringDynamicMap(current['location']);
+
+    final id = _asString(deviceInfo['id'], fallback: deviceKey);
+    final temp = _asDouble(measurements['temperature']);
+    final co2 = _asInt(measurements['co2']);
+    final methane = _asDouble(
+      measurements['methane_ppm'] ??
+          measurements['methane'] ??
+          measurements['metan'],
+    );
+    final humidity = _asDouble(measurements['humidity']);
+    final soilMoisture =
+        _asInt(measurements['soil_moisture']).clamp(0, 100).toInt();
+
+    final isFull = _asBool(status['is_full']);
+    final irBlocked = _asBool(status['ir_blocked']);
+
+    final fill = isFull ? 100 : (irBlocked ? 85 : soilMoisture);
+    final computedStatus =
+        isFull || fill >= 90
+            ? 'critical'
+            : (irBlocked || fill >= 75 || co2 >= 500 ? 'warning' : 'normal');
+
+    final lastRaw = _asString(
+      status['last_update'],
+      fallback: _asString(current['updated_at']),
+    );
+    final lastUpdate =
+        lastRaw.isEmpty || lastRaw == '/.sv' ? 'Realtime' : lastRaw;
+    final lat = _asDouble(
+      current['lat'] ??
+          current['latitude'] ??
+          deviceData['lat'] ??
+          deviceData['latitude'],
+      fallback: _fallbackLat(id),
+    );
+    final lng = _asDouble(
+      current['lng'] ??
+          current['longitude'] ??
+          deviceData['lng'] ??
+          deviceData['longitude'],
+      fallback: _fallbackLng(id),
+    );
+    final locationName = _asString(
+      locationNode['name'],
+      fallback: _asString(locationNode['label'], fallback: 'Device $id'),
+    );
+    final zone = _asString(locationNode['zone'], fallback: 'ESP32');
+
+    return BinData(
+      id: id,
+      name: id,
+      location: locationName,
+      zone: zone,
+      lat: lat,
+      lng: lng,
+      status: computedStatus,
+      fill: fill,
+      temp: temp,
+      co2: co2,
+      metan: methane,
+      humidity: humidity,
+      lastUpdate: lastUpdate,
+    );
+  }
+
+  List<BinData> _parseFirebaseBins(dynamic rawValue) {
+    if (rawValue is Map) {
+      final root = _toStringDynamicMap(rawValue);
+      final bins = <BinData>[];
+
+      root.forEach((key, value) {
+        final node = _toStringDynamicMap(value);
+        if (node.isEmpty) return;
+
+        if (node.containsKey('current_bin_status')) {
+          bins.add(_binFromDeviceNode(key, node));
+          return;
+        }
+
+        bins.add(BinData.fromMap(node, fallbackId: key));
+      });
+
+      bins.sort((a, b) => a.id.compareTo(b.id));
+      return bins;
+    }
+
+    if (rawValue is List) {
+      final bins = <BinData>[];
+      for (var i = 0; i < rawValue.length; i++) {
+        final node = _toStringDynamicMap(rawValue[i]);
+        if (node.isEmpty) continue;
+        bins.add(BinData.fromMap(node, fallbackId: 'BIN-${i + 1}'));
+      }
+      bins.sort((a, b) => a.id.compareTo(b.id));
+      return bins;
+    }
+
+    return const <BinData>[];
   }
 
   /// Widget tổng hợp nhanh cho trang Tổng Quan
-  Widget _buildQuickSummary() {
+  Widget _buildQuickSummary(List<BinData> bins) {
     final cs = Theme.of(context).colorScheme;
-    final bins = MockData.bins;
-    final recentAlerts = bins.where((b) => b.status == 'warning' || b.status == 'critical').toList();
+    final recentAlerts =
+        bins
+            .where((b) => b.status == 'warning' || b.status == 'critical')
+            .toList();
+    final scheduleBins = List<BinData>.from(bins)
+      ..sort((a, b) => b.fill.compareTo(a.fill));
+    final upcoming = scheduleBins.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Tiêu đề
         Text(
           'Tổng Quan Hệ Thống',
           style: TextStyle(
@@ -106,14 +294,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 4),
         Text(
           'Trạng thái hoạt động và cảnh báo mới nhất',
-          style: TextStyle(
-            fontSize: 14,
-            color: cs.onSurface.withOpacity(0.5),
-          ),
+          style: TextStyle(fontSize: 14, color: cs.onSurface.withOpacity(0.5)),
         ),
         const SizedBox(height: 20),
-
-        // Danh sách thùng cần chú ý
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -127,7 +310,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.notifications_active_outlined, size: 18, color: AppColors.statusWarning),
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 18,
+                    color: AppColors.statusWarning,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Thùng Cần Chú Ý',
@@ -139,7 +326,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const Spacer(),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.statusWarning.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(4),
@@ -156,13 +346,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              ...recentAlerts.map((bin) => _alertBinRow(cs, bin)),
+              if (recentAlerts.isEmpty)
+                Text(
+                  'Không có thùng cảnh báo',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                )
+              else
+                ...recentAlerts.map((bin) => _alertBinRow(cs, bin)),
             ],
           ),
         ),
         const SizedBox(height: 16),
-
-        // Lịch thu gom sắp tới
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -176,7 +373,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.calendar_month_outlined, size: 18, color: cs.primary),
+                  Icon(
+                    Icons.calendar_month_outlined,
+                    size: 18,
+                    color: cs.primary,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Lịch Thu Gom Sắp Tới',
@@ -189,11 +390,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              _scheduleRow(cs, 'BIN-004', 'Khu D — Công Nghiệp', 'Hôm nay, 14:00', AppColors.statusCritical),
-              Divider(color: cs.outline.withOpacity(0.3), height: 16),
-              _scheduleRow(cs, 'BIN-002', 'Khu B — Chợ Trung Tâm', 'Hôm nay, 18:00', AppColors.statusWarning),
-              Divider(color: cs.outline.withOpacity(0.3), height: 16),
-              _scheduleRow(cs, 'BIN-006', 'Khu F — Quận Kinh Doanh', 'Ngày mai, 08:00', AppColors.statusWarning),
+              if (upcoming.isEmpty)
+                Text(
+                  'Chưa có dữ liệu lịch thu gom',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                )
+              else
+                ...upcoming.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final bin = entry.value;
+                  final location =
+                      bin.location.trim().isNotEmpty ? bin.location : bin.name;
+                  return Column(
+                    children: [
+                      if (index > 0)
+                        Divider(color: cs.outline.withOpacity(0.3), height: 16),
+                      _scheduleRow(
+                        cs,
+                        bin.id,
+                        location,
+                        _scheduleLabel(index),
+                        _statusColor(bin.status),
+                      ),
+                    ],
+                  );
+                }),
             ],
           ),
         ),
@@ -201,12 +425,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Dòng hiển thị thùng cảnh báo
-  Widget _alertBinRow(ColorScheme cs, dynamic bin) {
-    final statusColor = bin.status == 'critical'
-        ? AppColors.statusCritical
-        : AppColors.statusWarning;
-    final statusLabel = bin.status == 'critical' ? 'Đã đầy rác' : 'Gần đầy';
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'critical':
+        return AppColors.statusCritical;
+      case 'warning':
+        return AppColors.statusWarning;
+      case 'inactive':
+        return const Color(0xFF9E9E9E);
+      default:
+        return AppColors.statusNormal;
+    }
+  }
+
+  String _scheduleLabel(int index) {
+    switch (index) {
+      case 0:
+        return 'Uu tien 1 - Hom nay';
+      case 1:
+        return 'Uu tien 2 - Hom nay';
+      default:
+        return 'Uu tien tiep theo';
+    }
+  }
+
+  Widget _alertBinRow(ColorScheme cs, BinData bin) {
+    final statusColor = _statusColor(bin.status);
+    final statusLabel =
+        bin.status == 'critical'
+            ? 'Da day rac'
+            : (bin.status == 'warning'
+                ? 'Gan day'
+                : (bin.status == 'inactive'
+                    ? 'Ngung hoat dong'
+                    : 'Binh thuong'));
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -250,7 +502,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: statusColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(4),
@@ -335,7 +590,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: cs.onSurface.withValues(alpha: 0.3),
+                ),
               ],
             ),
           ),
@@ -345,7 +604,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   /// Dòng lịch thu gom
-  Widget _scheduleRow(ColorScheme cs, String binId, String location, String time, Color statusColor) {
+  Widget _scheduleRow(
+    ColorScheme cs,
+    String binId,
+    String location,
+    String time,
+    Color statusColor,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
@@ -367,7 +632,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     color: statusColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.delete_outline, size: 18, color: statusColor),
+                  child: Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: statusColor,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -393,7 +662,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 18, color: cs.onSurface.withValues(alpha: 0.3)),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: cs.onSurface.withValues(alpha: 0.3),
+                ),
               ],
             ),
           ),
@@ -401,6 +674,4 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
 }
-

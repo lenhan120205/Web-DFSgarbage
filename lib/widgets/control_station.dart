@@ -7,8 +7,13 @@ import '../theme/app_theme.dart';
 
 class ControlStation extends StatefulWidget {
   final String? initialBinId;
+  final List<BinData> bins;
 
-  const ControlStation({super.key, this.initialBinId});
+  const ControlStation({
+    super.key,
+    this.initialBinId,
+    this.bins = MockData.bins,
+  });
 
   @override
   State<ControlStation> createState() => _ControlStationState();
@@ -19,12 +24,43 @@ class _ControlStationState extends State<ControlStation> {
   bool wasteFilter = true;
   late String selectedBin;
 
+  List<BinData> get _bins =>
+      widget.bins.isNotEmpty ? widget.bins : MockData.bins;
+
+  BinData get currentBin {
+    return _bins.firstWhere(
+      (b) => b.id == selectedBin,
+      orElse: () => _bins.first,
+    );
+  }
+
+  String get _displayLocation {
+    final location = currentBin.location.trim();
+    if (location.isNotEmpty) return location;
+    return currentBin.name;
+  }
+
+  String get _lastMaintenance {
+    final value = currentBin.lastUpdate.trim();
+    return value.isEmpty ? 'Chua co du lieu' : value;
+  }
+
+  String get _nextMaintenance {
+    final fill = currentBin.fill;
+    if (fill >= 90) return 'Can xu ly ngay';
+    if (fill >= 70) return 'Trong 24 gio';
+    return 'Theo lich dinh ky';
+  }
+
   @override
   void initState() {
     super.initState();
-    selectedBin = (widget.initialBinId != null && binData.containsKey(widget.initialBinId))
-        ? widget.initialBinId!
-        : 'BIN-002';
+    if (widget.initialBinId != null &&
+        _bins.any((bin) => bin.id == widget.initialBinId)) {
+      selectedBin = widget.initialBinId!;
+    } else {
+      selectedBin = _bins.first.id;
+    }
   }
 
   @override
@@ -32,51 +68,14 @@ class _ControlStationState extends State<ControlStation> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialBinId != null &&
         widget.initialBinId != oldWidget.initialBinId &&
-        binData.containsKey(widget.initialBinId)) {
+        _bins.any((bin) => bin.id == widget.initialBinId)) {
       setState(() => selectedBin = widget.initialBinId!);
     }
+
+    if (!_bins.any((bin) => bin.id == selectedBin)) {
+      setState(() => selectedBin = _bins.first.id);
+    }
   }
-
-  final Map<String, Map<String, dynamic>> binData = {
-    'BIN-001': {
-      'name': 'Khu Vực Đường Chính',
-      'temp': 28.5,
-      'humidity': 55,
-      'co2': 245,
-      'metan': 0.3,
-      'lastMaintenance': '2024-01-20',
-      'nextMaintenance': '2024-02-20',
-    },
-    'BIN-002': {
-      'name': 'Khu Vực Chợ Trung Tâm',
-      'temp': 31.2,
-      'humidity': 65,
-      'co2': 412,
-      'metan': 0.8,
-      'lastMaintenance': '2024-02-15',
-      'nextMaintenance': '2024-03-15',
-    },
-    'BIN-003': {
-      'name': 'Khu Vực Cảng',
-      'temp': 26.8,
-      'humidity': 70,
-      'co2': 198,
-      'metan': 0.2,
-      'lastMaintenance': '2024-02-10',
-      'nextMaintenance': '2024-03-10',
-    },
-    'BIN-004': {
-      'name': 'Khu Vực Công Nghiệp',
-      'temp': 34.1,
-      'humidity': 80,
-      'co2': 612,
-      'metan': 2.1,
-      'lastMaintenance': '2024-01-30',
-      'nextMaintenance': '2024-02-28',
-    },
-  };
-
-  Map<String, dynamic> get currentBin => binData[selectedBin] ?? binData['BIN-002']!;
 
   @override
   Widget build(BuildContext context) {
@@ -99,10 +98,7 @@ class _ControlStationState extends State<ControlStation> {
         const SizedBox(height: 4),
         Text(
           'Giám sát và quản lý hoạt động thùng',
-          style: TextStyle(
-            fontSize: 14,
-            color: cs.onSurface.withOpacity(0.5),
-          ),
+          style: TextStyle(fontSize: 14, color: cs.onSurface.withOpacity(0.5)),
         ),
         const SizedBox(height: 20),
 
@@ -135,9 +131,15 @@ class _ControlStationState extends State<ControlStation> {
                   underline: const SizedBox(),
                   dropdownColor: cs.surface,
                   style: TextStyle(fontSize: 14, color: cs.onSurface),
-                  items: ['BIN-001', 'BIN-002', 'BIN-003', 'BIN-004']
-                      .map((id) => DropdownMenuItem(value: id, child: Text(id)))
-                      .toList(),
+                  items:
+                      _bins
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: item.id,
+                              child: Text(item.id),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (v) => setState(() => selectedBin = v!),
                 ),
               ),
@@ -167,8 +169,11 @@ class _ControlStationState extends State<ControlStation> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.videocam_outlined, size: 48,
-                                color: cs.onSurface.withOpacity(0.2)),
+                            Icon(
+                              Icons.videocam_outlined,
+                              size: 48,
+                              color: cs.onSurface.withOpacity(0.2),
+                            ),
                             const SizedBox(height: 8),
                             Text(
                               'Luồng Camera',
@@ -179,7 +184,7 @@ class _ControlStationState extends State<ControlStation> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              bin['name'] as String,
+                              _displayLocation,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: cs.onSurface.withOpacity(0.4),
@@ -189,85 +194,94 @@ class _ControlStationState extends State<ControlStation> {
                         ),
                       ),
                     ),
-              // Nút chụp hình - Glassmorphism
-              Positioned(
-                bottom: 12,
-                right: 12,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Material(
-                      color: Colors.white.withOpacity(0.2),
-                      child: InkWell(
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Đã chụp hình $selectedBin'),
-                              behavior: SnackBarBehavior.floating,
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                        },
+                    // Nút chụp hình - Glassmorphism
+                    Positioned(
+                      bottom: 12,
+                      right: 12,
+                      child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.camera_alt_outlined, size: 18,
-                                  color: cs.onSurface),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Chụp Hình',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: cs.onSurface,
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                          child: Material(
+                            color: Colors.white.withOpacity(0.2),
+                            child: InkWell(
+                              onTap: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Đã chụp hình $selectedBin'),
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.3),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 18,
+                                      color: cs.onSurface,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Chụp Hình',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: cs.onSurface,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              // Live indicator
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.statusCritical.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.circle, size: 6, color: Colors.white),
-                      SizedBox(width: 4),
-                      Text(
-                        'TRỰC TIẾP',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
+                    // Live indicator
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.statusCritical.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.circle, size: 6, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text(
+                              'TRỰC TIẾP',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
                   ],
                 ),
               );
@@ -284,27 +298,52 @@ class _ControlStationState extends State<ControlStation> {
 
             Widget buildRow(List<Widget> cards) {
               return Row(
-                children: cards
-                    .map((c) => Expanded(child: c))
-                    .expand((e) => [e, SizedBox(width: spacing)])
-                    .toList()
-                  ..removeLast(),
+                children:
+                    cards
+                        .map((c) => Expanded(child: c))
+                        .expand((e) => [e, SizedBox(width: spacing)])
+                        .toList()
+                      ..removeLast(),
               );
             }
 
             final cards = [
-              _envCard(cs, Icons.thermostat_outlined, 'Nhiệt Độ',
-                  '${bin['temp']}°C', 'Số đo hiện tại',
-                  AppColors.statusNormal, isMobileEnv),
-              _envCard(cs, Icons.water_drop_outlined, 'Độ Ẩm',
-                  '${bin['humidity']}%', 'Độ ẩm không khí',
-                  AppColors.statusNormal, isMobileEnv),
-              _envCard(cs, Icons.cloud_outlined, 'CO₂',
-                  '${bin['co2']}', 'PPM',
-                  AppColors.statusNormal, isMobileEnv),
-              _envCard(cs, Icons.science_outlined, 'Khí Metan',
-                  '${bin['metan']}', 'PPM',
-                  AppColors.statusWarning, isMobileEnv),
+              _envCard(
+                cs,
+                Icons.thermostat_outlined,
+                'Nhiệt Độ',
+                '${bin.temp.toStringAsFixed(1)}°C',
+                'Số đo hiện tại',
+                AppColors.statusNormal,
+                isMobileEnv,
+              ),
+              _envCard(
+                cs,
+                Icons.water_drop_outlined,
+                'Độ Ẩm',
+                '${bin.humidity.toStringAsFixed(1)}%',
+                'Độ ẩm không khí',
+                AppColors.statusNormal,
+                isMobileEnv,
+              ),
+              _envCard(
+                cs,
+                Icons.cloud_outlined,
+                'CO₂',
+                bin.co2.toString(),
+                'PPM',
+                AppColors.statusNormal,
+                isMobileEnv,
+              ),
+              _envCard(
+                cs,
+                Icons.science_outlined,
+                'Khí Metan',
+                bin.metan.toStringAsFixed(4),
+                'PPM',
+                AppColors.statusWarning,
+                isMobileEnv,
+              ),
             ];
 
             if (isMobileEnv) {
@@ -322,7 +361,7 @@ class _ControlStationState extends State<ControlStation> {
         const SizedBox(height: 16),
 
         // Statistical Chart
-        _buildStatChart(cs, isMobile: screenWidth < 768),
+        _buildStatChart(cs, bin: bin, isMobile: screenWidth < 768),
         const SizedBox(height: 16),
 
         // Control switches - Glassmorphism style — responsive
@@ -387,11 +426,19 @@ class _ControlStationState extends State<ControlStation> {
                 ),
               ),
               const SizedBox(height: 16),
-              _maintenanceRow(cs, 'Bảo Trì Lần Cuối',
-                  bin['lastMaintenance'] as String, cs.onSurface.withOpacity(0.5)),
+              _maintenanceRow(
+                cs,
+                'Bao tri lan cuoi',
+                _lastMaintenance,
+                cs.onSurface.withOpacity(0.5),
+              ),
               Divider(color: cs.outline.withOpacity(0.3), height: 24),
-              _maintenanceRow(cs, 'Lịch Tiếp Theo',
-                  bin['nextMaintenance'] as String, AppColors.statusWarning),
+              _maintenanceRow(
+                cs,
+                'Lich tiep theo',
+                _nextMaintenance,
+                AppColors.statusWarning,
+              ),
             ],
           ),
         ),
@@ -399,7 +446,11 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
-  Widget _buildCard(ColorScheme cs, {required Widget child, EdgeInsets? padding}) {
+  Widget _buildCard(
+    ColorScheme cs, {
+    required Widget child,
+    EdgeInsets? padding,
+  }) {
     return Container(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
@@ -412,8 +463,15 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
-  Widget _envCard(ColorScheme cs, IconData icon, String label, String value,
-      String subtext, Color iconColor, bool isMobile) {
+  Widget _envCard(
+    ColorScheme cs,
+    IconData icon,
+    String label,
+    String value,
+    String subtext,
+    Color iconColor,
+    bool isMobile,
+  ) {
     return Container(
       padding: EdgeInsets.all(isMobile ? 12 : 16),
       decoration: BoxDecoration(
@@ -483,14 +541,16 @@ class _ControlStationState extends State<ControlStation> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             // Glassmorphism background
-            color: isOn
-                ? cs.primary.withOpacity(0.06)
-                : cs.surface.withOpacity(0.8),
+            color:
+                isOn
+                    ? cs.primary.withOpacity(0.06)
+                    : cs.surface.withOpacity(0.8),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isOn
-                  ? cs.primary.withOpacity(0.3)
-                  : cs.outline.withOpacity(0.5),
+              color:
+                  isOn
+                      ? cs.primary.withOpacity(0.3)
+                      : cs.outline.withOpacity(0.5),
             ),
             boxShadow: [
               BoxShadow(
@@ -550,18 +610,24 @@ class _ControlStationState extends State<ControlStation> {
                     onPressed: onToggle,
                     style: ElevatedButton.styleFrom(
                       // Trạng thái: xám nhạt → đen sâu khi kích hoạt
-                      backgroundColor: isOn
-                          ? cs.primary  // Đen sâu khi BẬT
-                          : cs.surfaceContainerHighest, // Xám nhạt khi TẮT
+                      backgroundColor:
+                          isOn
+                              ? cs
+                                  .primary // Đen sâu khi BẬT
+                              : cs.surfaceContainerHighest, // Xám nhạt khi TẮT
                       foregroundColor: isOn ? cs.onPrimary : cs.onSurface,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       elevation: 0,
                     ),
                     child: Text(
                       isOn ? onLabel : offLabel,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
@@ -573,14 +639,16 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
-  Widget _maintenanceRow(ColorScheme cs, String label, String value, Color valueColor) {
+  Widget _maintenanceRow(
+    ColorScheme cs,
+    String label,
+    String value,
+    Color valueColor,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 14, color: cs.onSurface),
-        ),
+        Text(label, style: TextStyle(fontSize: 14, color: cs.onSurface)),
         Text(
           value,
           style: TextStyle(
@@ -594,21 +662,59 @@ class _ControlStationState extends State<ControlStation> {
   }
 
   /// Biểu đồ thống kê — 3 biểu đồ riêng biệt
-  Widget _buildStatChart(ColorScheme cs, {required bool isMobile}) {
-    final chartData = MockData.chartData;
+  List<ChartPoint> _buildChartDataFromBin(BinData bin) {
+    final baseTemp = bin.temp;
+    final baseCo2 = bin.co2.toDouble();
+    final baseMetan = bin.metan;
+    const timeSlots = <String>[
+      '00:00',
+      '04:00',
+      '08:00',
+      '12:00',
+      '16:00',
+      '20:00',
+      '24:00',
+    ];
+    const tempOffsets = <double>[-1.5, -1.0, -0.4, 0.6, 0.8, 0.2, -0.5];
+    const co2Factors = <double>[0.75, 0.82, 0.9, 1.0, 1.08, 0.95, 0.85];
+    const methaneFactors = <double>[0.8, 0.85, 0.92, 1.0, 1.08, 0.95, 0.88];
+
+    final points = <ChartPoint>[];
+    for (var i = 0; i < timeSlots.length; i++) {
+      points.add(
+        ChartPoint(
+          time: timeSlots[i],
+          temp: (baseTemp + tempOffsets[i]).clamp(0, 80).toDouble(),
+          co2: (baseCo2 * co2Factors[i]).round(),
+          metan: (baseMetan * methaneFactors[i]).clamp(0, 100).toDouble(),
+        ),
+      );
+    }
+    return points;
+  }
+
+  Widget _buildStatChart(
+    ColorScheme cs, {
+    required BinData bin,
+    required bool isMobile,
+  }) {
+    final chartData = _buildChartDataFromBin(bin);
     if (chartData.isEmpty) return const SizedBox.shrink();
 
-    final tempSpots = chartData.asMap().entries.map((e) {
-      return FlSpot(e.key.toDouble(), e.value.temp);
-    }).toList();
+    final tempSpots =
+        chartData.asMap().entries.map((e) {
+          return FlSpot(e.key.toDouble(), e.value.temp);
+        }).toList();
 
-    final co2Spots = chartData.asMap().entries.map((e) {
-      return FlSpot(e.key.toDouble(), e.value.co2.toDouble());
-    }).toList();
+    final co2Spots =
+        chartData.asMap().entries.map((e) {
+          return FlSpot(e.key.toDouble(), e.value.co2.toDouble());
+        }).toList();
 
-    final metanSpots = chartData.asMap().entries.map((e) {
-      return FlSpot(e.key.toDouble(), e.value.metan);
-    }).toList();
+    final metanSpots =
+        chartData.asMap().entries.map((e) {
+          return FlSpot(e.key.toDouble(), e.value.metan);
+        }).toList();
 
     final charts = [
       _singleChart(
@@ -652,25 +758,31 @@ class _ControlStationState extends State<ControlStation> {
     // Desktop: 3 charts cùng 1 hàng, Mobile: xếp chồng
     if (isMobile) {
       return Column(
-        children: charts
-            .map((c) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: c,
-                ))
-            .toList(),
+        children:
+            charts
+                .map(
+                  (c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: c,
+                  ),
+                )
+                .toList(),
       );
     }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: charts
-          .map((c) => Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: c,
+      children:
+          charts
+              .map(
+                (c) => Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: c,
+                  ),
                 ),
-              ))
-          .toList(),
+              )
+              .toList(),
     );
   }
 
@@ -696,8 +808,7 @@ class _ControlStationState extends State<ControlStation> {
               Container(
                 width: 8,
                 height: 8,
-                decoration:
-                    BoxDecoration(shape: BoxShape.circle, color: color),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -843,4 +954,3 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 }
-
