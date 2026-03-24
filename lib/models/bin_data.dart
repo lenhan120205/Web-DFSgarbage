@@ -11,6 +11,8 @@ class BinData {
   final int co2;
   final double metan;
   final double humidity;
+  final double soilMoisture;
+  final int wormCount;
   final String lastUpdate;
   final double posLeft;
   final double posTop;
@@ -28,6 +30,8 @@ class BinData {
     this.co2 = 0,
     this.metan = 0,
     this.humidity = 0,
+    this.soilMoisture = 0,
+    this.wormCount = 0,
     this.lastUpdate = '',
     this.posLeft = 0,
     this.posTop = 0,
@@ -51,6 +55,8 @@ class BinData {
       co2: _asInt(map['co2'] ?? map['co2ppm']),
       metan: _asDouble(map['metan'] ?? map['methane'] ?? map['ch4']),
       humidity: _asDouble(map['humidity']),
+      soilMoisture: _asDouble(map['soil_moisture'] ?? map['soilMoisture']),
+      wormCount: _asInt(map['worm_count'] ?? map['wormCount']),
       lastUpdate:
           _asString(
             map['lastUpdate'] ?? map['updatedAt'] ?? map['timestamp'],
@@ -94,6 +100,8 @@ class BinData {
     int? co2,
     double? metan,
     double? humidity,
+    double? soilMoisture,
+    int? wormCount,
     String? lastUpdate,
     double? posLeft,
     double? posTop,
@@ -111,6 +119,8 @@ class BinData {
       co2: co2 ?? this.co2,
       metan: metan ?? this.metan,
       humidity: humidity ?? this.humidity,
+      soilMoisture: soilMoisture ?? this.soilMoisture,
+      wormCount: wormCount ?? this.wormCount,
       lastUpdate: lastUpdate ?? this.lastUpdate,
       posLeft: posLeft ?? this.posLeft,
       posTop: posTop ?? this.posTop,

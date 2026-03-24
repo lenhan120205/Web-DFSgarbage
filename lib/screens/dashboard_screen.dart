@@ -9,6 +9,7 @@ import '../widgets/status_overview.dart';
 import '../widgets/smart_map.dart';
 import '../widgets/fleet_list.dart';
 import '../widgets/control_station.dart';
+import '../main.dart'; // Import to use NotificationItem and globalNotificationService
 
 class DashboardScreen extends StatefulWidget {
   final int activeViewIndex;
@@ -29,6 +30,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int get activeView => widget.activeViewIndex.clamp(0, 3).toInt();
   String? _controlBinId;
   String? _mapBinId;
+  
+  // Track previous bin states to detect changes for real-time notifications
+  final Map<String, String> _previousBinStates = {};
 
   @override
   Widget build(BuildContext context) {
@@ -182,14 +186,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final soilMoisture =
         _asInt(measurements['soil_moisture']).clamp(0, 100).toInt();
 
-    final isFull = _asBool(status['is_full']);
-    final irBlocked = _asBool(status['ir_blocked']);
-
-    final fill = isFull ? 100 : (irBlocked ? 85 : soilMoisture);
-    final computedStatus =
-        isFull || fill >= 90
-            ? 'critical'
-            : (irBlocked || fill >= 75 || co2 >= 500 ? 'warning' : 'normal');
+    final fillLevelStr = _asString(status['fill_level'], fallback: 'normal');
+    int fill = 0;
+    switch (fillLevelStr) {
+      case 'normal':
+        fill = 25;
+        break;
+      case 'near_full':
+        fill = 75;
+        break;
+      case 'full':
+        fill = 100;
+        break;
+      case 'overload':
+        fill = 110;
+        break;
+      default:
+        fill = 0;
+    }
+    final computedStatus = fillLevelStr;
 
     final lastRaw = _asString(
       status['last_update'],
@@ -252,6 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       });
 
       bins.sort((a, b) => a.id.compareTo(b.id));
+      _checkForStateChanges(bins);
       return bins;
     }
 
@@ -263,10 +279,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bins.add(BinData.fromMap(node, fallbackId: 'BIN-${i + 1}'));
       }
       bins.sort((a, b) => a.id.compareTo(b.id));
+      _checkForStateChanges(bins);
       return bins;
     }
 
     return const <BinData>[];
+  }
+
+  void _checkForStateChanges(List<BinData> newBins) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      
+      for (final bin in newBins) {
+        final oldStatus = _previousBinStates[bin.id];
+        
+        if (oldStatus != null && oldStatus != bin.status) {
+          if (bin.status == 'near_full') {
+            globalNotificationService.showNotification(
+              NotificationItem(
+                id: '${bin.id}_near_${DateTime.now().millisecondsSinceEpoch}',
+                title: '${bin.id}: Sắp đầy rác',
+                message: 'Thùng đã đạt ${bin.fill}% sức chứa, cần chuẩn bị nhân sự.',
+                type: 'warning',
+              ),
+            );
+          } else if (bin.status == 'full') {
+            globalNotificationService.showNotification(
+              NotificationItem(
+                id: '${bin.id}_full_${DateTime.now().millisecondsSinceEpoch}',
+                title: '${bin.id}: Đã đầy rác',
+                message: 'Yêu cầu thu gom ngay lập tức.',
+                type: 'critical',
+              ),
+            );
+          } else if (bin.status == 'overload') {
+            globalNotificationService.showNotification(
+              NotificationItem(
+                id: '${bin.id}_overload_${DateTime.now().millisecondsSinceEpoch}',
+                title: '${bin.id}: Quá tải!',
+                message: 'Mức rác tràn ra ngoài, xử lý khẩn cấp.',
+                type: 'overload',
+              ),
+            );
+          }
+        }
+        
+        _previousBinStates[bin.id] = bin.status;
+      }
+    });
   }
 
   /// Widget tổng hợp nhanh cho trang Tổng Quan

@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 import '../data/mock_data.dart';
 import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
@@ -23,6 +26,150 @@ class _ControlStationState extends State<ControlStation> {
   bool ventilation = true;
   bool wasteFilter = true;
   late String selectedBin;
+
+  String _chartTimeRange = 'Day'; // 'Day', 'Week', 'Month'
+
+  // Relay states (ch1=sàn phân, ch2=quạt thông gió, ch3=phun nước vi sinh)
+  bool _ch1 = false;
+  bool _ch2 = false;
+  bool _ch3 = false;
+
+  // Camera states
+  bool _captureRequest = false;
+  String? _latestJpegBase64;
+  StreamSubscription<DatabaseEvent>? _commandSub;
+  StreamSubscription<DatabaseEvent>? _cameraDataSub;
+
+  // Bin Status states
+  String? _fillLevel;
+  String? _lastUpdate;
+  StreamSubscription<DatabaseEvent>? _statusSub;
+
+  @override
+  void dispose() {
+    _commandSub?.cancel();
+    _cameraDataSub?.cancel();
+    _statusSub?.cancel();
+    super.dispose();
+  }
+
+  /// Ghi trạng thái relay lên Firebase
+  Future<void> _setRelay(String channel, bool value) async {
+    try {
+      await FirebaseDatabase.instance
+          .ref('devices/$selectedBin/commands/relays/$channel')
+          .set(value);
+    } catch (e) {
+      debugPrint('Relay write error: $e');
+    }
+  }
+
+  /// Ghi yêu cầu chụp hình lên Firebase
+  Future<void> _requestCapture(String binId) async {
+    try {
+      await FirebaseDatabase.instance
+          .ref('devices/$binId/commands/camera/capture_request')
+          .set(true);
+    } catch (e) {
+      debugPrint('Capture request error: $e');
+    }
+  }
+
+  /// Lắng nghe trạng thái commands (relays + camera) từ Firebase
+  void _listenCommands(String binId) {
+    _commandSub?.cancel();
+    _commandSub = FirebaseDatabase.instance
+        .ref('devices/$binId/commands')
+        .onValue
+        .listen((event) {
+      final data = event.snapshot.value;
+      if (data is Map && mounted) {
+        setState(() {
+          final relays = data['relays'] as Map?;
+          if (relays != null) {
+            _ch1 = (relays['ch1'] as bool?) ?? false;
+            _ch2 = (relays['ch2'] as bool?) ?? false;
+            _ch3 = (relays['ch3'] as bool?) ?? false;
+          }
+          final camera = data['camera'] as Map?;
+          if (camera != null) {
+            _captureRequest = (camera['capture_request'] as bool?) ?? false;
+          }
+        });
+      }
+    });
+
+    _listenCameraData(binId);
+    _listenBinStatus(binId);
+  }
+
+  /// Lắng nghe trạng thái thùng rác (fill_level, last_update)
+  void _listenBinStatus(String binId) {
+    _statusSub?.cancel();
+    
+    // Reset state early when switching bins
+    setState(() {
+      _fillLevel = null;
+      _lastUpdate = null;
+    });
+
+    _statusSub = FirebaseDatabase.instance
+        .ref('devices/$binId/current_bin_status/status')
+        .onValue
+        .listen((event) {
+      final data = event.snapshot.value;
+      if (data is Map && mounted) {
+        final newFillLevel = data['fill_level'] as String?;
+        final currentLastUpdate = data['last_update'] as String?;
+
+        if (newFillLevel != null && _fillLevel != null && newFillLevel != _fillLevel) {
+          // Changed fill level! Update Firebase with current mobile time.
+          final now = DateTime.now();
+          final formattedTime = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+          
+          FirebaseDatabase.instance
+              .ref('devices/$binId/current_bin_status/status/last_update')
+              .set(formattedTime);
+          
+          setState(() {
+            _fillLevel = newFillLevel;
+            _lastUpdate = formattedTime;
+          });
+        } else {
+          setState(() {
+            if (newFillLevel != null) _fillLevel = newFillLevel;
+            if (currentLastUpdate != null) _lastUpdate = currentLastUpdate;
+          });
+        }
+      }
+    });
+  }
+
+  /// Lắng nghe ảnh camera từ Firebase
+  void _listenCameraData(String binId) {
+    _cameraDataSub?.cancel();
+    
+    // Clear the previous bin's image
+    setState(() {
+      _latestJpegBase64 = null;
+    });
+
+    _cameraDataSub = FirebaseDatabase.instance
+        .ref('devices/$binId/current_bin_status/camera/latest_jpeg')
+        .onValue
+        .listen((event) {
+      final data = event.snapshot.value;
+      if (mounted) {
+        setState(() {
+          if (data is String && data.isNotEmpty) {
+            _latestJpegBase64 = data;
+          } else {
+            _latestJpegBase64 = null;
+          }
+        });
+      }
+    });
+  }
 
   List<BinData> get _bins =>
       widget.bins.isNotEmpty ? widget.bins : MockData.bins;
@@ -61,6 +208,7 @@ class _ControlStationState extends State<ControlStation> {
     } else {
       selectedBin = _bins.first.id;
     }
+    _listenCommands(selectedBin);
   }
 
   @override
@@ -70,6 +218,7 @@ class _ControlStationState extends State<ControlStation> {
         widget.initialBinId != oldWidget.initialBinId &&
         _bins.any((bin) => bin.id == widget.initialBinId)) {
       setState(() => selectedBin = widget.initialBinId!);
+      _listenCommands(widget.initialBinId!);
     }
 
     if (!_bins.any((bin) => bin.id == selectedBin)) {
@@ -140,7 +289,10 @@ class _ControlStationState extends State<ControlStation> {
                             ),
                           )
                           .toList(),
-                  onChanged: (v) => setState(() => selectedBin = v!),
+                  onChanged: (v) {
+                    setState(() => selectedBin = v!);
+                    _listenCommands(v!);
+                  },
                 ),
               ),
             ],
@@ -148,52 +300,20 @@ class _ControlStationState extends State<ControlStation> {
         ),
         const SizedBox(height: 16),
 
+        _buildStatusRow(cs),
+
         // Camera feed with capture button
-        _buildCard(
-          cs,
-          padding: EdgeInsets.zero,
-          child: LayoutBuilder(
-            builder: (context, camConstraints) {
-              final camHeight = camConstraints.maxWidth < 500 ? 160.0 : 200.0;
-              return SizedBox(
-                height: camHeight,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: _buildCard(
+              cs,
+              padding: EdgeInsets.zero,
+              child: AspectRatio(
+                aspectRatio: 4 / 3,
                 child: Stack(
                   children: [
-                    Container(
-                      height: camHeight,
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.videocam_outlined,
-                              size: 48,
-                              color: cs.onSurface.withOpacity(0.2),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Luồng Camera',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: cs.onSurface.withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _displayLocation,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurface.withOpacity(0.4),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _buildCameraFeed(cs),
                     // Nút chụp hình - Glassmorphism
                     Positioned(
                       bottom: 12,
@@ -205,52 +325,68 @@ class _ControlStationState extends State<ControlStation> {
                           child: Material(
                             color: Colors.white.withOpacity(0.2),
                             child: InkWell(
-                              onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Đã chụp hình $selectedBin'),
-                                    behavior: SnackBarBehavior.floating,
-                                    duration: const Duration(seconds: 2),
+                                onTap: _captureRequest
+                                    ? null
+                                    : () {
+                                        _requestCapture(selectedBin);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
+                                            behavior: SnackBarBehavior.floating,
+                                            duration: const Duration(seconds: 2),
+                                          ),
+                                        );
+                                      },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
                                   ),
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: Colors.white.withOpacity(0.3),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.camera_alt_outlined,
-                                      size: 18,
-                                      color: cs.onSurface,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Chụp Hình',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: cs.onSurface,
+                                    color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_captureRequest)
+                                        SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(
+                                              cs.onSurface.withOpacity(0.6),
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          Icons.camera_alt_outlined,
+                                          size: 18,
+                                          color: cs.onSurface,
+                                        ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     // Live indicator
                     Positioned(
                       top: 12,
@@ -284,8 +420,8 @@ class _ControlStationState extends State<ControlStation> {
                     ),
                   ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -294,12 +430,13 @@ class _ControlStationState extends State<ControlStation> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isMobileEnv = constraints.maxWidth < 500;
+            final isTabletEnv = constraints.maxWidth >= 500 && constraints.maxWidth < 900;
             final spacing = isMobileEnv ? 10.0 : 16.0;
 
-            Widget buildRow(List<Widget> cards) {
+            Widget buildRow(List<Widget> rowCards) {
               return Row(
                 children:
-                    cards
+                    rowCards
                         .map((c) => Expanded(child: c))
                         .expand((e) => [e, SizedBox(width: spacing)])
                         .toList()
@@ -313,7 +450,7 @@ class _ControlStationState extends State<ControlStation> {
                 Icons.thermostat_outlined,
                 'Nhiệt Độ',
                 '${bin.temp.toStringAsFixed(1)}°C',
-                'Số đo hiện tại',
+                'Nhiệt độ hiện tại',
                 AppColors.statusNormal,
                 isMobileEnv,
               ),
@@ -344,6 +481,24 @@ class _ControlStationState extends State<ControlStation> {
                 AppColors.statusWarning,
                 isMobileEnv,
               ),
+              _envCard(
+                cs,
+                Icons.water,
+                'Độ Ẩm Rác',
+                '${bin.soilMoisture.toStringAsFixed(1)}%',
+                'Độ ẩm ủ phân',
+                AppColors.statusNormal,
+                isMobileEnv,
+              ),
+              _envCard(
+                cs,
+                Icons.bug_report_outlined,
+                'Sâu Canxi',
+                bin.wormCount.toString(),
+                'Cá thể',
+                AppColors.statusNormal,
+                isMobileEnv,
+              ),
             ];
 
             if (isMobileEnv) {
@@ -352,6 +507,17 @@ class _ControlStationState extends State<ControlStation> {
                   buildRow([cards[0], cards[1]]),
                   SizedBox(height: spacing),
                   buildRow([cards[2], cards[3]]),
+                  SizedBox(height: spacing),
+                  buildRow([cards[4], cards[5]]),
+                ],
+              );
+            }
+            if (isTabletEnv) {
+              return Column(
+                children: [
+                  buildRow([cards[0], cards[1], cards[2]]),
+                  SizedBox(height: spacing),
+                  buildRow([cards[3], cards[4], cards[5]]),
                 ],
               );
             }
@@ -364,52 +530,159 @@ class _ControlStationState extends State<ControlStation> {
         _buildStatChart(cs, bin: bin, isMobile: screenWidth < 768),
         const SizedBox(height: 16),
 
-        // Control switches - Glassmorphism style — responsive
+        // ── ĐIỀU KHIỂN RELAY ──────────────────────────────────────────────
+        Text(
+          'ĐIỀU KHIỂN RELAY',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: cs.onSurface.withOpacity(0.5),
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
             final isMobileCtrl = constraints.maxWidth < 500;
-            final ventWidget = _glassControlSwitch(
+
+            final ch1Widget = _glassControlSwitch(
+              cs,
+              icon: Icons.layers_outlined,
+              iconColor: const Color(0xFF8B5CF6),
+              title: 'Sàn Phân',
+              subtitle: 'Relay CH1 — Bật/tắt sàn phân',
+              isOn: _ch1,
+              onLabel: 'Sàn Phân BẬT',
+              offLabel: 'Sàn Phân TẮT',
+              onToggle: () {
+                final next = !_ch1;
+                setState(() => _ch1 = next);
+                _setRelay('ch1', next);
+              },
+            );
+            final ch2Widget = _glassControlSwitch(
               cs,
               icon: Icons.air,
               iconColor: cs.primary,
-              title: 'Hệ Thống Thông Gió',
-              subtitle: 'Kiểm soát dòng khí hoạt động',
-              isOn: ventilation,
-              onLabel: 'Hệ Thống BẬT',
-              offLabel: 'Hệ Thống TẮT',
-              onToggle: () => setState(() => ventilation = !ventilation),
+              title: 'Quạt Thông Gió',
+              subtitle: 'Relay CH2 — Kiểm soát dòng khí',
+              isOn: _ch2,
+              onLabel: 'Quạt BẬT',
+              offLabel: 'Quạt TẮT',
+              onToggle: () {
+                final next = !_ch2;
+                setState(() => _ch2 = next);
+                _setRelay('ch2', next);
+              },
             );
-            final filterWidget = _glassControlSwitch(
+            final ch3Widget = _glassControlSwitch(
               cs,
-              icon: Icons.filter_alt_outlined,
+              icon: Icons.water_outlined,
               iconColor: AppColors.statusNormal,
-              title: 'Bộ Lọc Rác',
-              subtitle: 'Hệ thống kiểm soát mùi',
-              isOn: wasteFilter,
-              onLabel: 'Bộ Lọc BẬT',
-              offLabel: 'Bộ Lọc TẮT',
-              onToggle: () => setState(() => wasteFilter = !wasteFilter),
+              title: 'Phun Nước Vi Sinh',
+              subtitle: 'Relay CH3 — Phun vi sinh vật',
+              isOn: _ch3,
+              onLabel: 'Phun Nước BẬT',
+              offLabel: 'Phun Nước TẮT',
+              onToggle: () {
+                final next = !_ch3;
+                setState(() => _ch3 = next);
+                _setRelay('ch3', next);
+              },
             );
 
             if (isMobileCtrl) {
               return Column(
                 children: [
-                  ventWidget,
+                  ch1Widget,
                   const SizedBox(height: 12),
-                  filterWidget,
+                  ch2Widget,
+                  const SizedBox(height: 12),
+                  ch3Widget,
                 ],
               );
             }
-            return Row(
+            return Column(
               children: [
-                Expanded(child: ventWidget),
-                const SizedBox(width: 16),
-                Expanded(child: filterWidget),
+                Row(
+                  children: [
+                    Expanded(child: ch1Widget),
+                    const SizedBox(width: 16),
+                    Expanded(child: ch2Widget),
+                    const SizedBox(width: 16),
+                    Expanded(child: ch3Widget),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Row(
+                //   children: [
+                //     Expanded(child: ch3Widget),
+                //     const SizedBox(width: 16),
+                //     Expanded(child: const SizedBox()),
+                //   ],
+                // ),
               ],
             );
           },
         ),
         const SizedBox(height: 16),
+
+        // ── HỆ THỐNG PHỤ TRỢ ─────────────────────────────────────────────
+        // Text(
+        //   'HỆ THỐNG PHỤ TRỢ',
+        //   style: TextStyle(
+        //     fontSize: 11,
+        //     fontWeight: FontWeight.w600,
+        //     color: cs.onSurface.withOpacity(0.5),
+        //     letterSpacing: 0.5,
+        //   ),
+        // ),
+        // const SizedBox(height: 10),
+        // LayoutBuilder(
+        //   builder: (context, constraints) {
+        //     final isMobileCtrl = constraints.maxWidth < 500;
+        //     final ventWidget = _glassControlSwitch(
+        //       cs,
+        //       icon: Icons.filter_alt_outlined,
+        //       iconColor: AppColors.statusWarning,
+        //       title: 'Hệ Thống Thông Gió',
+        //       subtitle: 'Kiểm soát dòng khí hoạt động',
+        //       isOn: ventilation,
+        //       onLabel: 'Hệ Thống BẬT',
+        //       offLabel: 'Hệ Thống TẮT',
+        //       onToggle: () => setState(() => ventilation = !ventilation),
+        //     );
+        //     final filterWidget = _glassControlSwitch(
+        //       cs,
+        //       icon: Icons.filter_alt_outlined,
+        //       iconColor: AppColors.statusNormal,
+        //       title: 'Bộ Lọc Rác',
+        //       subtitle: 'Hệ thống kiểm soát mùi',
+        //       isOn: wasteFilter,
+        //       onLabel: 'Bộ Lọc BẬT',
+        //       offLabel: 'Bộ Lọc TẮT',
+        //       onToggle: () => setState(() => wasteFilter = !wasteFilter),
+        //     );
+
+        //     if (isMobileCtrl) {
+        //       return Column(
+        //         children: [
+        //           ventWidget,
+        //           const SizedBox(height: 12),
+        //           filterWidget,
+        //         ],
+        //       );
+        //     }
+        //     return Row(
+        //       children: [
+        //         Expanded(child: ventWidget),
+        //         const SizedBox(width: 16),
+        //         Expanded(child: filterWidget),
+        //       ],
+        //     );
+        //   },
+        // ),
+        // const SizedBox(height: 16),
 
         // Maintenance schedule
         _buildCard(
@@ -639,6 +912,73 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
+  Widget _buildStatusRow(ColorScheme cs) {
+    String text = 'Đang tải...';
+    Color color = cs.onSurface.withOpacity(0.5);
+
+    switch (_fillLevel) {
+      case 'normal':
+        text = 'Bình thường';
+        color = AppColors.statusNormal;
+        break;
+      case 'near_full':
+        text = 'Sắp đầy';
+        color = AppColors.statusWarning;
+        break;
+      case 'full':
+        text = 'Đã đầy';
+        color = AppColors.statusCritical;
+        break;
+      case 'overload':
+        text = 'Quá tải';
+        color = Colors.purple;
+        break;
+      default:
+        if (_fillLevel != null) {
+          text = _fillLevel!;
+          color = cs.onSurface;
+        }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.delete_outline, size: 20, color: color),
+              const SizedBox(width: 8),
+              Text(
+                'Mức rác: $text',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          if (_lastUpdate != null)
+            Row(
+              children: [
+                Icon(Icons.access_time, size: 16, color: cs.onSurface.withOpacity(0.5)),
+                const SizedBox(width: 4),
+                Text(
+                  _lastUpdate!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: cs.onSurface.withOpacity(0.5),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _maintenanceRow(
     ColorScheme cs,
     String label,
@@ -662,29 +1002,41 @@ class _ControlStationState extends State<ControlStation> {
   }
 
   /// Biểu đồ thống kê — 3 biểu đồ riêng biệt
-  List<ChartPoint> _buildChartDataFromBin(BinData bin) {
+  List<ChartPoint> _buildChartDataFromBin(BinData bin, String timeRange) {
+    if (bin.status == 'inactive') return [];
+
     final baseTemp = bin.temp;
     final baseCo2 = bin.co2.toDouble();
     final baseMetan = bin.metan;
-    const timeSlots = <String>[
-      '00:00',
-      '04:00',
-      '08:00',
-      '12:00',
-      '16:00',
-      '20:00',
-      '24:00',
-    ];
-    const tempOffsets = <double>[-1.5, -1.0, -0.4, 0.6, 0.8, 0.2, -0.5];
-    const co2Factors = <double>[0.75, 0.82, 0.9, 1.0, 1.08, 0.95, 0.85];
-    const methaneFactors = <double>[0.8, 0.85, 0.92, 1.0, 1.08, 0.95, 0.88];
+
+    List<String> timeSlots;
+    List<double> tempOffsets;
+    List<double> co2Factors;
+    List<double> methaneFactors;
+
+    if (timeRange == 'Day') {
+      timeSlots = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'];
+      tempOffsets = [-1.5, -1.0, -0.4, 0.6, 0.8, 0.2, -0.5];
+      co2Factors = [0.75, 0.82, 0.9, 1.0, 1.08, 0.95, 0.85];
+      methaneFactors = [0.8, 0.85, 0.92, 1.0, 1.08, 0.95, 0.88];
+    } else if (timeRange == 'Week') {
+      timeSlots = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      tempOffsets = [1.2, -0.5, 0.8, -1.1, 0.0, 0.5, -0.2];
+      co2Factors = [0.9, 1.0, 0.85, 1.1, 0.95, 1.05, 0.98];
+      methaneFactors = [0.95, 1.02, 0.88, 1.05, 0.92, 1.1, 0.96];
+    } else {
+      timeSlots = ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'];
+      tempOffsets = [-2.0, 1.5, 3.0, 4.5];
+      co2Factors = [0.8, 0.85, 0.9, 1.0];
+      methaneFactors = [0.82, 0.88, 0.95, 1.02];
+    }
 
     final points = <ChartPoint>[];
     for (var i = 0; i < timeSlots.length; i++) {
       points.add(
         ChartPoint(
           time: timeSlots[i],
-          temp: (baseTemp + tempOffsets[i]).clamp(0, 80).toDouble(),
+          temp: (baseTemp + tempOffsets[i]).clamp(0, 100).toDouble(),
           co2: (baseCo2 * co2Factors[i]).round(),
           metan: (baseMetan * methaneFactors[i]).clamp(0, 100).toDouble(),
         ),
@@ -698,7 +1050,7 @@ class _ControlStationState extends State<ControlStation> {
     required BinData bin,
     required bool isMobile,
   }) {
-    final chartData = _buildChartDataFromBin(bin);
+    final chartData = _buildChartDataFromBin(bin, _chartTimeRange);
     if (chartData.isEmpty) return const SizedBox.shrink();
 
     final tempSpots =
@@ -724,9 +1076,9 @@ class _ControlStationState extends State<ControlStation> {
         color: AppColors.statusWarning,
         spots: tempSpots,
         chartData: chartData,
-        minY: 20,
-        maxY: 40,
-        interval: 5,
+        minY: 0,
+        maxY: 80,
+        interval: 20,
         isMobile: isMobile,
       ),
       _singleChart(
@@ -737,8 +1089,8 @@ class _ControlStationState extends State<ControlStation> {
         spots: co2Spots,
         chartData: chartData,
         minY: 0,
-        maxY: 700,
-        interval: 100,
+        maxY: 2000,
+        interval: 500,
         isMobile: isMobile,
       ),
       _singleChart(
@@ -749,40 +1101,80 @@ class _ControlStationState extends State<ControlStation> {
         spots: metanSpots,
         chartData: chartData,
         minY: 0,
-        maxY: 3,
-        interval: 0.5,
+        maxY: 20,
+        interval: 5,
         isMobile: isMobile,
       ),
     ];
 
-    // Desktop: 3 charts cùng 1 hàng, Mobile: xếp chồng
-    if (isMobile) {
-      return Column(
-        children:
-            charts
-                .map(
-                  (c) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: c,
-                  ),
-                )
-                .toList(),
+    Widget buildTimeToggle() {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              'Biểu đồ theo: ',
+              style: TextStyle(fontSize: 13, color: cs.onSurface.withOpacity(0.7)),
+            ),
+            const SizedBox(width: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'Day', label: Text('Ngày')),
+                ButtonSegment(value: 'Week', label: Text('Tuần')),
+                ButtonSegment(value: 'Month', label: Text('Tháng')),
+              ],
+              selected: {_chartTimeRange},
+              onSelectionChanged: (Set<String> newSelection) {
+                setState(() {
+                  _chartTimeRange = newSelection.first;
+                });
+              },
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                textStyle: WidgetStateProperty.all(
+                  const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children:
-          charts
-              .map(
-                (c) => Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: c,
-                  ),
-                ),
-              )
-              .toList(),
+    // Desktop: 3 charts cùng 1 hàng, Mobile: xếp chồng
+    if (isMobile) {
+      return Column(
+        children: [
+          buildTimeToggle(),
+          ...charts.map(
+            (c) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: c,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        buildTimeToggle(),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children:
+              charts
+                  .map(
+                    (c) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: c,
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
+      ],
     );
   }
 
@@ -950,6 +1342,74 @@ class _ControlStationState extends State<ControlStation> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCameraFeed(ColorScheme cs) {
+    if (_latestJpegBase64 == null || _latestJpegBase64!.isEmpty) {
+      return _buildPlaceholder(cs);
+    }
+    try {
+      String b64 = _latestJpegBase64!;
+      if (b64.contains(',')) {
+        b64 = b64.split(',').last;
+      }
+      final bytes = base64Decode(b64);
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: Colors.black,
+        ),
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox.expand(
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error decoding base64 image: $e');
+      return _buildPlaceholder(cs);
+    }
+  }
+
+  Widget _buildPlaceholder(ColorScheme cs) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.videocam_off_outlined,
+              size: 48,
+              color: cs.onSurface.withOpacity(0.3),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Không tìm thấy Camera',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Chưa có dữ liệu ảnh',
+              style: TextStyle(
+                fontSize: 13,
+                color: cs.onSurface.withOpacity(0.5),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

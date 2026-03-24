@@ -11,9 +11,13 @@ class StatusOverview extends StatelessWidget {
   Color _getStatusColor(String color) {
     switch (color) {
       case 'warning':
+      case 'near_full':
         return AppColors.statusWarning;
       case 'critical':
+      case 'full':
         return AppColors.statusCritical;
+      case 'overload':
+        return Colors.purple;
       default:
         return AppColors.statusNormal;
     }
@@ -22,9 +26,13 @@ class StatusOverview extends StatelessWidget {
   IconData _getStatusIcon(String color) {
     switch (color) {
       case 'warning':
+      case 'near_full':
         return Icons.warning_amber_rounded;
       case 'critical':
+      case 'full':
         return Icons.error_outline;
+      case 'overload':
+        return Icons.dangerous_outlined;
       default:
         return Icons.check_circle_outline;
     }
@@ -33,42 +41,35 @@ class StatusOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final total = bins.length;
-    final active = bins.where((b) => b.status != 'inactive').length;
-    final warning = bins.where((b) => b.status == 'warning').length;
-    final critical = bins.where((b) => b.status == 'critical').length;
-    final normal = bins.where((b) => b.status == 'normal').length;
-    final health =
-        total == 0 ? 0 : ((normal / total) * 100).clamp(0, 100).toDouble();
+    final normalCount = bins.where((b) => b.status == 'normal').length;
+    final nearFullCount = bins.where((b) => b.status == 'near_full').length;
+    final fullCount = bins.where((b) => b.status == 'full').length;
+    final overloadCount = bins.where((b) => b.status == 'overload').length;
 
     final stats = <StatItem>[
       StatItem(
-        label: 'Thung Hoat Dong',
-        value: '$active',
-        subtext:
-            total == 0
-                ? 'Khong co du lieu'
-                : '$active/$total thung dang hoat dong',
+        label: 'BÌNH THƯỜNG',
+        value: '$normalCount',
+        subtext: 'Hoạt động tốt',
         color: 'normal',
       ),
       StatItem(
-        label: 'Thung Canh Bao',
-        value: '$warning',
-        subtext: warning == 0 ? 'Khong co canh bao' : 'Can thu gom som',
-        color: warning > 0 ? 'warning' : 'normal',
+        label: 'GẦN ĐẦY',
+        value: '$nearFullCount',
+        subtext: 'Cần chú ý',
+        color: 'warning',
       ),
       StatItem(
-        label: 'Thung Day Rac',
-        value: '$critical',
-        subtext: critical == 0 ? 'An toan' : 'Can xu ly ngay',
-        color: critical > 0 ? 'critical' : 'normal',
+        label: 'ĐÃ ĐẦY',
+        value: '$fullCount',
+        subtext: 'Cần thu gom',
+        color: 'critical',
       ),
       StatItem(
-        label: 'Hieu Suat He Thong',
-        value: '${health.toStringAsFixed(1)}%',
-        subtext: 'Ty le trang thai binh thuong',
-        color:
-            health >= 85 ? 'normal' : (health >= 60 ? 'warning' : 'critical'),
+        label: 'QUÁ TẢI',
+        value: '$overloadCount',
+        subtext: 'Xử lý ngay lập tức',
+        color: 'overload',
       ),
     ];
 
@@ -100,8 +101,7 @@ class StatusOverview extends StatelessWidget {
           itemBuilder: (context, index) {
             final stat = stats[index];
             final statusColor = _getStatusColor(stat.color);
-            final icon =
-                index == 3 ? Icons.recycling : _getStatusIcon(stat.color);
+            final icon = _getStatusIcon(stat.color);
 
             return Container(
               padding: const EdgeInsets.all(16),

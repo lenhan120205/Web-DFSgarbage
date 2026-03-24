@@ -88,12 +88,15 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'warning':
+      case 'near_full':
         return AppColors.statusWarning;
-      case 'critical':
+      case 'full':
         return AppColors.statusCritical;
+      case 'overload':
+        return Colors.purple;
       case 'inactive':
         return const Color(0xFF616161); // Đậm hơn (Grey 700) để dễ nhìn
+      case 'normal':
       default:
         return AppColors.statusNormal;
     }
@@ -103,12 +106,16 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
     switch (status) {
       case 'normal':
         return 'Bình Thường';
-      case 'warning':
+      case 'near_full':
         return 'Gần Đầy';
+      case 'full':
+        return 'Đã Đầy Rác';
+      case 'overload':
+        return 'Quá Tải';
       case 'inactive':
         return 'Ngừng Hoạt Động';
       default:
-        return 'Đã Đầy Rác';
+        return 'Không Rõ';
     }
   }
 
@@ -526,9 +533,11 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
           const SizedBox(height: 6),
           _legendItem(cs, AppColors.statusNormal, 'Bình thường', Icons.circle),
           const SizedBox(height: 4),
-          _legendItem(cs, AppColors.statusWarning, 'Gần đầy', Icons.circle),
+          _legendItem(cs, AppColors.statusWarning, 'Gần đầy rác', Icons.circle),
           const SizedBox(height: 4),
           _legendItem(cs, AppColors.statusCritical, 'Đã đầy rác', Icons.circle),
+          const SizedBox(height: 4),
+          _legendItem(cs, Colors.purple, 'Quá tải', Icons.dangerous),
           const SizedBox(height: 4),
           _legendItem(
             cs,

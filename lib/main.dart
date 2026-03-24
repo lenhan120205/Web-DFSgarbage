@@ -12,6 +12,48 @@ Future<void> main() async {
   runApp(const BSLApp());
 }
 
+class NotificationItem {
+  final String id;
+  final String title;
+  final String message;
+  final String type;
+
+  const NotificationItem({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.type,
+  });
+}
+
+class NotificationService extends ChangeNotifier {
+  final List<NotificationItem> notifications = [];
+
+  void showNotification(NotificationItem item) {
+    // Avoid exact duplicate ID
+    if (notifications.any((n) => n.id == item.id)) return;
+    
+    // Add to top
+    notifications.insert(0, item);
+    notifyListeners();
+
+    // Auto dismiss after 20 seconds
+    Future.delayed(const Duration(seconds: 20), () {
+      dismiss(item.id);
+    });
+  }
+
+  void dismiss(String id) {
+    final initialLength = notifications.length;
+    notifications.removeWhere((n) => n.id == id);
+    if (notifications.length != initialLength) {
+      notifyListeners();
+    }
+  }
+}
+
+final globalNotificationService = NotificationService();
+
 class BSLApp extends StatelessWidget {
   const BSLApp({super.key});
 
@@ -115,141 +157,112 @@ class _NotificationOverlay extends StatefulWidget {
 }
 
 class _NotificationOverlayState extends State<_NotificationOverlay> {
-  final List<_NotificationItem> _notifications = [
-    _NotificationItem(
-      id: '1',
-      title: 'BIN-004: Nồng độ Metan cao',
-      message: 'Phát hiện mức Metan 2.1 ppm vượt ngưỡng an toàn.',
-      type: 'critical',
-    ),
-    _NotificationItem(
-      id: '2',
-      title: 'BIN-002: Mức đầy cao',
-      message: 'Thùng đã đạt 78% sức chứa, cần lên lịch thu gom.',
-      type: 'warning',
-    ),
-  ];
-
-  void _dismiss(String id) {
-    setState(() {
-      _notifications.removeWhere((n) => n.id == id);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_notifications.isEmpty) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: globalNotificationService,
+      builder: (context, child) {
+        final notifications = globalNotificationService.notifications;
+        if (notifications.isEmpty) return const SizedBox.shrink();
 
-    final cs = Theme.of(context).colorScheme;
-    final notifWidth =
-        widget.isMobile ? MediaQuery.of(context).size.width - 32 : 360.0;
+        final cs = Theme.of(context).colorScheme;
+        final notifWidth =
+            widget.isMobile ? MediaQuery.of(context).size.width - 32 : 360.0;
 
-    return Positioned(
-      top: widget.isMobile ? 12 : 80,
-      right: widget.isMobile ? 16 : 24,
-      left: widget.isMobile ? 16 : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children:
-            _notifications.map((notif) {
-              final isC = notif.type == 'critical';
-              final color =
-                  isC ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
+        return Positioned(
+          top: widget.isMobile ? 12 : 80,
+          right: widget.isMobile ? 16 : 24,
+          left: widget.isMobile ? 16 : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children:
+                notifications.map((notif) {
+                  final isC = notif.type == 'critical' || notif.type == 'overload';
+                  final color =
+                      isC ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  width: notifWidth,
-                  padding: EdgeInsets.all(widget.isMobile ? 12 : 16),
-                  decoration: BoxDecoration(
-                    color: cs.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: color.withOpacity(0.4)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      width: notifWidth,
+                      padding: EdgeInsets.all(widget.isMobile ? 12 : 16),
+                      decoration: BoxDecoration(
+                        color: cs.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: color.withOpacity(0.4)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.only(top: 6),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              notif.title,
-                              style: TextStyle(
-                                fontSize: widget.isMobile ? 12 : 13,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
-                              ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(top: 6),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: color,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              notif.message,
-                              style: TextStyle(
-                                fontSize: widget.isMobile ? 11 : 12,
-                                color: cs.onSurface.withOpacity(0.6),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            GestureDetector(
-                              onTap: () => _dismiss(notif.id),
-                              child: Text(
-                                'Xử Lý Ngay →',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: color,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  notif.title,
+                                  style: TextStyle(
+                                    fontSize: widget.isMobile ? 12 : 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.onSurface,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  notif.message,
+                                  style: TextStyle(
+                                    fontSize: widget.isMobile ? 11 : 12,
+                                    color: cs.onSurface.withOpacity(0.6),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                GestureDetector(
+                                  onTap: () => globalNotificationService.dismiss(notif.id),
+                                  child: Text(
+                                    'Xong',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: color,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          GestureDetector(
+                            onTap: () => globalNotificationService.dismiss(notif.id),
+                            child: Icon(
+                              Icons.close,
+                              size: 16,
+                              color: cs.onSurface.withOpacity(0.4),
+                            ),
+                          ),
+                        ],
                       ),
-                      GestureDetector(
-                        onTap: () => _dismiss(notif.id),
-                        child: Icon(
-                          Icons.close,
-                          size: 16,
-                          color: cs.onSurface.withOpacity(0.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-      ),
+                    ),
+                  );
+                }).toList(),
+          ),
+        );
+      },
     );
   }
-}
-
-class _NotificationItem {
-  final String id;
-  final String title;
-  final String message;
-  final String type;
-
-  const _NotificationItem({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.type,
-  });
 }

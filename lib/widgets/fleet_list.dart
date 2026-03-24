@@ -17,12 +17,15 @@ class FleetList extends StatelessWidget {
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'warning':
+      case 'near_full':
         return AppColors.statusWarning;
-      case 'critical':
+      case 'full':
         return AppColors.statusCritical;
+      case 'overload':
+        return Colors.purple;
       case 'inactive':
         return const Color(0xFF9E9E9E);
+      case 'normal':
       default:
         return AppColors.statusNormal;
     }
@@ -48,12 +51,17 @@ class FleetList extends StatelessWidget {
 
   IconData _getStatusIcon(String status) {
     switch (status) {
-      case 'normal':
-        return Icons.check_circle_outline;
       case 'inactive':
         return Icons.wifi_off;
-      default:
+      case 'near_full':
         return Icons.warning_amber_rounded;
+      case 'full':
+        return Icons.error_outline;
+      case 'overload':
+        return Icons.dangerous_outlined;
+      case 'normal':
+      default:
+        return Icons.check_circle_outline;
     }
   }
 
@@ -61,10 +69,12 @@ class FleetList extends StatelessWidget {
     switch (status) {
       case 'normal':
         return 'Bình thường';
-      case 'warning':
-        return 'Gần đầy';
-      case 'critical':
+      case 'near_full':
+        return 'Gần đầy rác';
+      case 'full':
         return 'Đã đầy rác';
+      case 'overload':
+        return 'Quá tải';
       case 'inactive':
         return 'Ngừng hoạt động';
       default:
