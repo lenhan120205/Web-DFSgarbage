@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../data/mock_data.dart';
 import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class SmartMap extends StatefulWidget {
   final void Function(String binId)? onNavigateToControl;
@@ -810,9 +811,15 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
 
   void _showAddMarkerDialog(BuildContext context, LatLng point) {
     final cs = Theme.of(context).colorScheme;
-    final nameController = TextEditingController();
-    final locationController = TextEditingController();
-    String selectedStatus = 'normal';
+    String? selectedBinToAssign;
+    if (_allBins.isNotEmpty) {
+      selectedBinToAssign = _allBins.first.id;
+    }
+
+    final latController =
+        TextEditingController(text: point.latitude.toStringAsFixed(6));
+    final lngController =
+        TextEditingController(text: point.longitude.toStringAsFixed(6));
 
     showDialog(
       context: context,
@@ -829,7 +836,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   Icon(Icons.add_location_alt, color: cs.primary),
                   const SizedBox(width: 8),
                   const Text(
-                    'Thêm Thùng Rác Mới',
+                    'Gán Vị Trí Thùng Rác',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -839,88 +846,59 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Tên khu vực',
-                        hintText: 'VD: Khu vực H - Công viên',
-                        prefixIcon: const Icon(Icons.label_outline),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: locationController,
-                      decoration: InputDecoration(
-                        labelText: 'Địa điểm',
-                        hintText: 'VD: Công Viên 29/3',
-                        prefixIcon: const Icon(Icons.place_outlined),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: selectedStatus,
-                      decoration: InputDecoration(
-                        labelText: 'Trạng thái',
-                        prefixIcon: const Icon(Icons.info_outline),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'normal',
-                          child: Text('Bình Thường'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'warning',
-                          child: Text('Gần Đầy'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'critical',
-                          child: Text('Đã Đầy Rác'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'inactive',
-                          child: Text('Ngừng Hoạt Động'),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        setDialogState(() => selectedStatus = v!);
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.gps_fixed,
-                            size: 16,
-                            color: cs.onSurface.withValues(alpha: 0.6),
+                    if (_allBins.isEmpty)
+                      const Text('Không có thùng rác nào để gán.')
+                    else ...[
+                      DropdownButtonFormField<String>(
+                        value: selectedBinToAssign,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Chọn Thùng Rác',
+                          prefixIcon: const Icon(Icons.delete_outline),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Tọa độ: ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurface.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
+                        items:
+                            _allBins.map((bin) {
+                              return DropdownMenuItem(
+                                value: bin.id,
+                                child: Text('${bin.id} - ${bin.name}', overflow: TextOverflow.ellipsis,),
+                              );
+                            }).toList(),
+                        onChanged: (v) {
+                          setDialogState(() => selectedBinToAssign = v);
+                        },
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: latController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Vĩ độ (Latitude)',
+                          prefixIcon: const Icon(Icons.explore_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: lngController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Kinh độ (Longitude)',
+                          prefixIcon: const Icon(Icons.explore_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -935,46 +913,57 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   child: const Text('Hủy'),
                 ),
                 FilledButton.icon(
-                  onPressed: () {
-                    _customBinCounter++;
-                    final newId =
-                        'BIN-C${_customBinCounter.toString().padLeft(3, '0')}';
-                    final newBin = BinData(
-                      id: newId,
-                      name:
-                          nameController.text.isEmpty
-                              ? 'Khu Vực Mới $newId'
-                              : nameController.text,
-                      location:
-                          locationController.text.isEmpty
-                              ? 'Vị trí tùy chỉnh'
-                              : locationController.text,
-                      zone: 'Custom',
-                      status: selectedStatus,
-                      fill: 0,
-                      temp: 0,
-                      co2: 0,
-                      metan: 0,
-                      humidity: 0,
-                      lastUpdate: 'Vừa thêm',
-                      lat: point.latitude,
-                      lng: point.longitude,
-                    );
+                  onPressed: () async {
+                    if (selectedBinToAssign == null) return;
+
+                    final lat =
+                        double.tryParse(latController.text) ?? point.latitude;
+                    final lng =
+                        double.tryParse(lngController.text) ?? point.longitude;
+
+                    try {
+                      await FirebaseDatabase.instance
+                          .ref('devices/$selectedBinToAssign/location/lat')
+                          .set(lat);
+                      await FirebaseDatabase.instance
+                          .ref('devices/$selectedBinToAssign/location/lng')
+                          .set(lng);
+                      
+                      // Also set in current_bin_status for completeness (optional)
+                      await FirebaseDatabase.instance
+                          .ref('devices/$selectedBinToAssign/current_bin_status/lat')
+                          .set(lat);
+                      await FirebaseDatabase.instance
+                          .ref('devices/$selectedBinToAssign/current_bin_status/lng')
+                          .set(lng);
+                    } catch (e) {
+                      debugPrint('Error updating location to Firebase: $e');
+                    }
+
                     setState(() {
-                      _allBins.add(newBin);
+                      final index = _allBins.indexWhere(
+                        (b) => b.id == selectedBinToAssign,
+                      );
+                      if (index != -1) {
+                        _allBins[index] = _allBins[index].copyWith(
+                          lat: lat,
+                          lng: lng,
+                        );
+                      }
+                      
                       _pendingMarkerPosition = null;
                       _isAddingMode = false;
-                      selectedBinId = newId;
+                      selectedBinId = selectedBinToAssign;
                     });
-                    // Tự động center map về vị trí mới thêm
+                    
                     _mapController.move(
-                      LatLng(newBin.lat, newBin.lng),
+                      LatLng(lat, lng),
                       _mapController.camera.zoom,
                     );
                     Navigator.of(ctx).pop();
                   },
                   icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Thêm Thùng'),
+                  label: const Text('Lưu Tọa Độ'),
                 ),
               ],
             );

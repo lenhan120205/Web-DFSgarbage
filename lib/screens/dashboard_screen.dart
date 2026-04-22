@@ -206,6 +206,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final computedStatus = fillLevelStr;
 
+    final rootLocationNode = _toStringDynamicMap(deviceData['location']);
+
     final lastRaw = _asString(
       status['last_update'],
       fallback: _asString(current['updated_at']),
@@ -213,14 +215,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final lastUpdate =
         lastRaw.isEmpty || lastRaw == '/.sv' ? 'Realtime' : lastRaw;
     final lat = _asDouble(
-      current['lat'] ??
+      rootLocationNode['lat'] ??
+          rootLocationNode['latitude'] ??
+          current['lat'] ??
           current['latitude'] ??
           deviceData['lat'] ??
           deviceData['latitude'],
       fallback: _fallbackLat(id),
     );
     final lng = _asDouble(
-      current['lng'] ??
+      rootLocationNode['lng'] ??
+          rootLocationNode['longitude'] ??
+          current['lng'] ??
           current['longitude'] ??
           deviceData['lng'] ??
           deviceData['longitude'],

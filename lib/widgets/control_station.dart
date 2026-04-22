@@ -7,6 +7,7 @@ import 'package:firebase_database/firebase_database.dart';
 import '../data/mock_data.dart';
 import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
+import '../screens/camera_history_screen.dart';
 
 class ControlStation extends StatefulWidget {
   final String? initialBinId;
@@ -57,7 +58,7 @@ class _ControlStationState extends State<ControlStation> {
   Future<void> _setRelay(String channel, bool value) async {
     try {
       await FirebaseDatabase.instance
-          .ref('devices/$selectedBin/commands/relays/$channel')
+          .ref('devices/$selectedBin/commands/camera_relays/$channel')
           .set(value);
     } catch (e) {
       debugPrint('Relay write error: $e');
@@ -68,7 +69,7 @@ class _ControlStationState extends State<ControlStation> {
   Future<void> _requestCapture(String binId) async {
     try {
       await FirebaseDatabase.instance
-          .ref('devices/$binId/commands/camera/capture_request')
+          .ref('devices/$binId/commands/capture_now')
           .set(true);
     } catch (e) {
       debugPrint('Capture request error: $e');
@@ -85,15 +86,15 @@ class _ControlStationState extends State<ControlStation> {
       final data = event.snapshot.value;
       if (data is Map && mounted) {
         setState(() {
-          final relays = data['relays'] as Map?;
+          final relays = data['camera_relays'] as Map?;
           if (relays != null) {
-            _ch1 = (relays['ch1'] as bool?) ?? false;
+            _ch1 = (relays['ch2'] as bool?) ?? false;
             _ch2 = (relays['ch2'] as bool?) ?? false;
             _ch3 = (relays['ch3'] as bool?) ?? false;
           }
           final camera = data['camera'] as Map?;
           if (camera != null) {
-            _captureRequest = (camera['capture_request'] as bool?) ?? false;
+            _captureRequest = (camera['capture_now'] as bool?) ?? false;
           }
         });
       }
@@ -157,7 +158,7 @@ class _ControlStationState extends State<ControlStation> {
     _cameraDataSub = FirebaseDatabase.instance
         .ref('devices/$binId/current_bin_status/camera/latest_jpeg')
         .onValue
-        .listen((event) {
+        .listen((event) async {
       final data = event.snapshot.value;
       if (mounted) {
         setState(() {
@@ -167,6 +168,38 @@ class _ControlStationState extends State<ControlStation> {
             _latestJpegBase64 = null;
           }
         });
+      }
+
+      // Logic ánh xạ sang camera_history
+      if (data is String && data.isNotEmpty) {
+        try {
+          final snap = await FirebaseDatabase.instance
+              .ref('camera_history/$binId')
+              .orderByChild('timestamp')
+              .limitToLast(1)
+              .get();
+
+          bool isNew = true;
+          if (snap.exists && snap.value is Map) {
+            final items = snap.value as Map;
+            final lastItem = items.values.first;
+            if (lastItem['image'] == data) {
+              isNew = false;
+            }
+          }
+
+          if (isNew) {
+            await FirebaseDatabase.instance
+                .ref('camera_history/$binId')
+                .push()
+                .set({
+              'image': data,
+              'timestamp': ServerValue.timestamp,
+            });
+          }
+        } catch (e) {
+          debugPrint('Lỗi khi lưu lịch sử camera: $e');
+        }
       }
     });
   }
@@ -314,79 +347,137 @@ class _ControlStationState extends State<ControlStation> {
                 child: Stack(
                   children: [
                     _buildCameraFeed(cs),
-                    // Nút chụp hình - Glassmorphism
+                    // Các nút thao tác Camera - Glassmorphism
                     Positioned(
                       bottom: 12,
                       right: 12,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                          child: Material(
-                            color: Colors.white.withOpacity(0.2),
-                            child: InkWell(
-                                onTap: _captureRequest
-                                    ? null
-                                    : () {
-                                        _requestCapture(selectedBin);
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
-                                            behavior: SnackBarBehavior.floating,
-                                            duration: const Duration(seconds: 2),
-                                          ),
-                                        );
-                                      },
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Nút Lịch sử Camera
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: Material(
+                                color: Colors.white.withOpacity(0.2),
+                                child: InkWell(
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => CameraHistoryScreen(binId: selectedBin),
+                                      ),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
                                     ),
-                                    color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (_captureRequest)
-                                        SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              cs.onSurface.withOpacity(0.6),
-                                            ),
-                                          ),
-                                        )
-                                      else
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: Colors.white.withOpacity(0.3),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
                                         Icon(
-                                          Icons.camera_alt_outlined,
+                                          Icons.history,
                                           size: 18,
                                           color: cs.onSurface,
                                         ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Lịch sử',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: cs.onSurface,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          // Nút Chụp Hình
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: Material(
+                                color: Colors.white.withOpacity(0.2),
+                                child: InkWell(
+                                  onTap: _captureRequest
+                                      ? null
+                                      : () {
+                                          _requestCapture(selectedBin);
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
+                                              behavior: SnackBarBehavior.floating,
+                                              duration: const Duration(seconds: 2),
+                                            ),
+                                          );
+                                        },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
+                                      ),
+                                      color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_captureRequest)
+                                          SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              valueColor: AlwaysStoppedAnimation<Color>(
+                                                cs.onSurface.withOpacity(0.6),
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Icon(
+                                            Icons.camera_alt_outlined,
+                                            size: 18,
+                                            color: cs.onSurface,
+                                          ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
                     // Live indicator
                     Positioned(
                       top: 12,
@@ -445,33 +536,33 @@ class _ControlStationState extends State<ControlStation> {
             }
 
             final cards = [
-              _envCard(
-                cs,
-                Icons.thermostat_outlined,
-                'Nhiệt Độ',
-                '${bin.temp.toStringAsFixed(1)}°C',
-                'Nhiệt độ hiện tại',
-                AppColors.statusNormal,
-                isMobileEnv,
-              ),
-              _envCard(
-                cs,
-                Icons.water_drop_outlined,
-                'Độ Ẩm',
-                '${bin.humidity.toStringAsFixed(1)}%',
-                'Độ ẩm không khí',
-                AppColors.statusNormal,
-                isMobileEnv,
-              ),
-              _envCard(
-                cs,
-                Icons.cloud_outlined,
-                'CO₂',
-                bin.co2.toString(),
-                'PPM',
-                AppColors.statusNormal,
-                isMobileEnv,
-              ),
+              // _envCard(
+              //   cs,
+              //   Icons.thermostat_outlined,
+              //   'Nhiệt Độ',
+              //   '${bin.temp.toStringAsFixed(1)}°C',
+              //   'Nhiệt độ hiện tại',
+              //   AppColors.statusNormal,
+              //   isMobileEnv,
+              // ),
+              // _envCard(
+              //   cs,
+              //   Icons.water_drop_outlined,
+              //   'Độ Ẩm',
+              //   '${bin.humidity.toStringAsFixed(1)}%',
+              //   'Độ ẩm không khí',
+              //   AppColors.statusNormal,
+              //   isMobileEnv,
+              // ),
+              // _envCard(
+              //   cs,
+              //   Icons.cloud_outlined,
+              //   'CO₂',
+              //   bin.co2.toString(),
+              //   'PPM',
+              //   AppColors.statusNormal,
+              //   isMobileEnv,
+              // ),
               _envCard(
                 cs,
                 Icons.science_outlined,
@@ -481,15 +572,15 @@ class _ControlStationState extends State<ControlStation> {
                 AppColors.statusWarning,
                 isMobileEnv,
               ),
-              _envCard(
-                cs,
-                Icons.water,
-                'Độ Ẩm Rác',
-                '${bin.soilMoisture.toStringAsFixed(1)}%',
-                'Độ ẩm ủ phân',
-                AppColors.statusNormal,
-                isMobileEnv,
-              ),
+              // _envCard(
+              //   cs,
+              //   Icons.water,
+              //   'Độ Ẩm Rác',
+              //   '${bin.soilMoisture.toStringAsFixed(1)}%',
+              //   'Độ ẩm ủ phân',
+              //   AppColors.statusNormal,
+              //   isMobileEnv,
+              // ),
               _envCard(
                 cs,
                 Icons.bug_report_outlined,
@@ -549,15 +640,15 @@ class _ControlStationState extends State<ControlStation> {
               cs,
               icon: Icons.layers_outlined,
               iconColor: const Color(0xFF8B5CF6),
-              title: 'Sàn Phân',
-              subtitle: 'Relay CH1 — Bật/tắt sàn phân',
+              title: 'Đảo',
+              subtitle: 'Relay CH2 — Bật/tắt đảo',
               isOn: _ch1,
-              onLabel: 'Sàn Phân BẬT',
-              offLabel: 'Sàn Phân TẮT',
+              onLabel: 'Đảo BẬT',
+              offLabel: 'Đảo TẮT',
               onToggle: () {
                 final next = !_ch1;
                 setState(() => _ch1 = next);
-                _setRelay('ch1', next);
+                _setRelay('ch2', next);
               },
             );
             final ch2Widget = _glassControlSwitch(

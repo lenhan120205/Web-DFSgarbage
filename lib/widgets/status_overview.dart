@@ -17,7 +17,7 @@ class StatusOverview extends StatelessWidget {
       case 'full':
         return AppColors.statusCritical;
       case 'overload':
-        return Colors.purple;
+        return  Colors.purple;
       default:
         return AppColors.statusNormal;
     }
