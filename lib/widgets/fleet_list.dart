@@ -326,15 +326,15 @@ class FleetList extends StatelessWidget {
                                   color: cs.onSurface.withOpacity(0.5),
                                 ),
                                 const SizedBox(width: 4),
-                                Text(
-                                  '${bin.temp}°C',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: _getTempColor(bin.temp, cs),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
+                                // Text(
+                                //   '${bin.temp}°C',
+                                //   style: TextStyle(
+                                //     fontSize: 12,
+                                //     fontWeight: FontWeight.w500,
+                                //     color: _getTempColor(bin.temp, cs),
+                                //   ),
+                                // ),
+                                // const SizedBox(width: 12),
                                 Icon(
                                   Icons.co2_outlined,
                                   size: 14,
@@ -349,13 +349,13 @@ class FleetList extends StatelessWidget {
                                     color: _getCo2Color(bin.co2, cs),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Icon(
-                                  Icons.cloud_outlined,
-                                  size: 14,
-                                  color: cs.onSurface.withValues(alpha: 0.5),
-                                ),
-                                const SizedBox(width: 4),
+                                // const SizedBox(width: 12),
+                                // Icon(
+                                //   Icons.cloud_outlined,
+                                //   size: 14,
+                                //   color: cs.onSurface.withValues(alpha: 0.5),
+                                // ),
+                                // const SizedBox(width: 4),
                                 Text(
                                   '${bin.metan} ppm',
                                   style: TextStyle(
@@ -403,12 +403,12 @@ class FleetList extends StatelessWidget {
             child: Row(
               children: [
                 _headerCell('ID THÙNG', flex: 2),
-                _headerCell('ĐỊA ĐIỂM', flex: 3),
+                _headerCell('ĐỊA ĐIỂM', flex: 2),
                 _headerCell('MỨC ĐẦY', flex: 2),
-                _headerCell('NHIỆT ĐỘ', flex: 1),
-                _headerCell('CO₂', flex: 1),
+                // _headerCell('NHIỆT ĐỘ', flex: 1),
+                // _headerCell('CO₂', flex: 1),
                 _headerCell('KHÍ METAN', flex: 1),
-                _headerCell('CẬP NHẬT', flex: 2),
+                _headerCell('CẬP NHẬT', flex: 1),
               ],
             ),
           ),
@@ -508,28 +508,28 @@ class FleetList extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Expanded(
-                        flex: 1,
-                        child: Text(
-                          '${bin.temp}°C',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: _getTempColor(bin.temp, cs),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: Text(
-                          '${bin.co2} ppm',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: _getCo2Color(bin.co2, cs),
-                          ),
-                        ),
-                      ),
+                      // Expanded(
+                      //   flex: 1,
+                      //   child: Text(
+                      //     '${bin.temp}°C',
+                      //     style: TextStyle(
+                      //       fontSize: 13,
+                      //       fontWeight: FontWeight.w500,
+                      //       color: _getTempColor(bin.temp, cs),
+                      //     ),
+                      //   ),
+                      // ),
+                      // Expanded(
+                      //   flex: 1,
+                      //   child: Text(
+                      //     '${bin.co2} ppm',
+                      //     style: TextStyle(
+                      //       fontSize: 13,
+                      //       fontWeight: FontWeight.w500,
+                      //       color: _getCo2Color(bin.co2, cs),
+                      //     ),
+                      //   ),
+                      // ),
                       Expanded(
                         flex: 1,
                         child: Text(

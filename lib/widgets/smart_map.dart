@@ -111,8 +111,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
         return 'Gần Đầy';
       case 'full':
         return 'Đã Đầy Rác';
-      case 'overload':
-        return 'Quá Tải';
+      // case 'overload':
+      //   return 'Quá Tải';
       case 'inactive':
         return 'Ngừng Hoạt Động';
       default:
@@ -537,8 +537,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
           _legendItem(cs, AppColors.statusWarning, 'Gần đầy rác', Icons.circle),
           const SizedBox(height: 4),
           _legendItem(cs, AppColors.statusCritical, 'Đã đầy rác', Icons.circle),
-          const SizedBox(height: 4),
-          _legendItem(cs, Colors.purple, 'Quá tải', Icons.dangerous),
+          // const SizedBox(height: 4),
+          // _legendItem(cs, Colors.purple, 'Quá tải', Icons.dangerous),
           const SizedBox(height: 4),
           _legendItem(
             cs,
