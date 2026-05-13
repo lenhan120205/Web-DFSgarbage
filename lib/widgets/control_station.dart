@@ -12,11 +12,13 @@ import '../screens/camera_history_screen.dart';
 class ControlStation extends StatefulWidget {
   final String? initialBinId;
   final List<BinData> bins;
+  final bool isAdmin;
 
   const ControlStation({
     super.key,
     this.initialBinId,
     this.bins = MockData.bins,
+    this.isAdmin = true,
   });
 
   @override
@@ -44,13 +46,16 @@ class _ControlStationState extends State<ControlStation> {
   // Bin Status states
   String? _fillLevel;
   String? _lastUpdate;
+  double? _liveMethane;
   StreamSubscription<DatabaseEvent>? _statusSub;
+  StreamSubscription<DatabaseEvent>? _methaneSub;
 
   @override
   void dispose() {
     _commandSub?.cancel();
     _cameraDataSub?.cancel();
     _statusSub?.cancel();
+    _methaneSub?.cancel();
     super.dispose();
   }
 
@@ -58,7 +63,7 @@ class _ControlStationState extends State<ControlStation> {
   Future<void> _setRelay(String channel, bool value) async {
     try {
       await FirebaseDatabase.instance
-          .ref('devices/$selectedBin/commands/camera_relays/$channel')
+          .ref('devices/$selectedBin/commands/$channel')
           .set(value);
     } catch (e) {
       debugPrint('Relay write error: $e');
@@ -86,22 +91,20 @@ class _ControlStationState extends State<ControlStation> {
       final data = event.snapshot.value;
       if (data is Map && mounted) {
         setState(() {
-          final relays = data['camera_relays'] as Map?;
-          if (relays != null) {
-            _ch1 = (relays['ch2'] as bool?) ?? false;
-            _ch2 = (relays['ch2'] as bool?) ?? false;
-            _ch3 = (relays['ch3'] as bool?) ?? false;
-          }
-          final camera = data['camera'] as Map?;
-          if (camera != null) {
-            _captureRequest = (camera['capture_now'] as bool?) ?? false;
-          }
+          // Relays (relay_1, relay_2, relay_3, relay_4 directly under commands)
+          _ch1 = (data['relay_1'] as bool?) ?? false;
+          _ch2 = (data['relay_2'] as bool?) ?? false;
+          _ch3 = (data['relay_3'] as bool?) ?? false;
+
+          // Camera (capture_now directly under commands)
+          _captureRequest = (data['capture_now'] as bool?) ?? false;
         });
       }
     });
 
     _listenCameraData(binId);
     _listenBinStatus(binId);
+    _listenMethane(binId);
   }
 
   /// Lắng nghe trạng thái thùng rác (fill_level, last_update)
@@ -142,6 +145,31 @@ class _ControlStationState extends State<ControlStation> {
             if (currentLastUpdate != null) _lastUpdate = currentLastUpdate;
           });
         }
+      }
+    });
+  }
+
+  /// Lắng nghe khí Metan (ch4_ppm) từ Firebase
+  void _listenMethane(String binId) {
+    _methaneSub?.cancel();
+    
+    setState(() {
+      _liveMethane = null;
+    });
+
+    _methaneSub = FirebaseDatabase.instance
+        .ref('devices/$binId/current_bin_status/gas_sensor/methane/ch4_ppm')
+        .onValue
+        .listen((event) {
+      final data = event.snapshot.value;
+      if (mounted) {
+        setState(() {
+          if (data is num) {
+            _liveMethane = data.toDouble();
+          } else if (data is String) {
+            _liveMethane = double.tryParse(data);
+          }
+        });
       }
     });
   }
@@ -194,7 +222,7 @@ class _ControlStationState extends State<ControlStation> {
                 .push()
                 .set({
               'image': data,
-              'timestamp': ServerValue.timestamp,
+              'timestamp': DateTime.now().millisecondsSinceEpoch,
             });
           }
         } catch (e) {
@@ -406,109 +434,110 @@ class _ControlStationState extends State<ControlStation> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          // Nút Chụp Hình
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                              child: Material(
-                                color: Colors.white.withOpacity(0.2),
-                                child: InkWell(
-                                  onTap: _captureRequest
-                                      ? null
-                                      : () {
-                                          _requestCapture(selectedBin);
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
-                                              behavior: SnackBarBehavior.floating,
-                                              duration: const Duration(seconds: 2),
-                                            ),
-                                          );
-                                        },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
-                                      ),
-                                      color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (_captureRequest)
-                                          SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              valueColor: AlwaysStoppedAnimation<Color>(
-                                                cs.onSurface.withOpacity(0.6),
+                          // Nút Chụp Hình (Chỉ Admin)
+                          if (widget.isAdmin)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                child: Material(
+                                  color: Colors.white.withOpacity(0.2),
+                                  child: InkWell(
+                                    onTap: _captureRequest
+                                        ? null
+                                        : () {
+                                            _requestCapture(selectedBin);
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
+                                                behavior: SnackBarBehavior.floating,
+                                                duration: const Duration(seconds: 2),
                                               ),
-                                            ),
-                                          )
-                                        else
-                                          Icon(
-                                            Icons.camera_alt_outlined,
-                                            size: 18,
-                                            color: cs.onSurface,
-                                          ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
-                                          ),
+                                            );
+                                          },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
                                         ),
-                                      ],
+                                        color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (_captureRequest)
+                                            SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor: AlwaysStoppedAnimation<Color>(
+                                                  cs.onSurface.withOpacity(0.6),
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            Icon(
+                                              Icons.camera_alt_outlined,
+                                              size: 18,
+                                              color: cs.onSurface,
+                                            ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
                     // Live indicator
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.statusCritical.withOpacity(0.9),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.circle, size: 6, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text(
-                              'TRỰC TIẾP',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    // Positioned(
+                    //   top: 12,
+                    //   left: 12,
+                    //   child: Container(
+                    //     padding: const EdgeInsets.symmetric(
+                    //       horizontal: 10,
+                    //       vertical: 4,
+                    //     ),
+                    //     decoration: BoxDecoration(
+                    //       color: AppColors.statusCritical.withOpacity(0.9),
+                    //       borderRadius: BorderRadius.circular(4),
+                    //     ),
+                    //     child: const Row(
+                    //       mainAxisSize: MainAxisSize.min,
+                    //       children: [
+                    //         Icon(Icons.circle, size: 6, color: Colors.white),
+                    //         SizedBox(width: 4),
+                    //         Text(
+                    //           'TRỰC TIẾP',
+                    //           style: TextStyle(
+                    //             fontSize: 10,
+                    //             fontWeight: FontWeight.w600,
+                    //             color: Colors.white,
+                    //             letterSpacing: 0.5,
+                    //           ),
+                    //         ),
+                    //       ],
+                    //     ),
+                    //   ),
+                    // ),
                   ],
                 ),
               ),
@@ -567,7 +596,7 @@ class _ControlStationState extends State<ControlStation> {
                 cs,
                 Icons.science_outlined,
                 'Khí Metan',
-                bin.metan.toStringAsFixed(4),
+                (_liveMethane ?? bin.metan).toStringAsFixed(4),
                 'PPM',
                 AppColors.statusWarning,
                 isMobileEnv,
@@ -592,27 +621,22 @@ class _ControlStationState extends State<ControlStation> {
               ),
             ];
 
-            if (isMobileEnv) {
-              return Column(
-                children: [
-                  buildRow([cards[0], cards[1]]),
-                  SizedBox(height: spacing),
-                  buildRow([cards[2], cards[3]]),
-                  SizedBox(height: spacing),
-                  buildRow([cards[4], cards[5]]),
-                ],
-              );
+            // Build rows based on screen width
+            List<Widget> rows = [];
+            int itemsPerRow = isMobileEnv ? 2 : (isTabletEnv ? 3 : cards.length);
+            
+            for (int i = 0; i < cards.length; i += itemsPerRow) {
+              int end = i + itemsPerRow;
+              if (end > cards.length) end = cards.length;
+              
+              List<Widget> rowCards = cards.sublist(i, end);
+              rows.add(buildRow(rowCards));
+              if (end < cards.length) {
+                rows.add(SizedBox(height: spacing));
+              }
             }
-            if (isTabletEnv) {
-              return Column(
-                children: [
-                  buildRow([cards[0], cards[1], cards[2]]),
-                  SizedBox(height: spacing),
-                  buildRow([cards[3], cards[4], cards[5]]),
-                ],
-              );
-            }
-            return buildRow(cards);
+
+            return Column(children: rows);
           },
         ),
         const SizedBox(height: 16),
@@ -621,102 +645,80 @@ class _ControlStationState extends State<ControlStation> {
         _buildStatChart(cs, bin: bin, isMobile: screenWidth < 768),
         const SizedBox(height: 16),
 
-        // ── ĐIỀU KHIỂN RELAY ──────────────────────────────────────────────
-        Text(
-          'ĐIỀU KHIỂN RELAY',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: cs.onSurface.withOpacity(0.5),
-            letterSpacing: 0.5,
+        // ── ĐIỀU KHIỂN RELAY ────────────────────────────────── (Chỉ Admin)
+        if (widget.isAdmin) ...[
+          Text(
+            'ĐIỀU KHIỂN RELAY',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurface.withOpacity(0.5),
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isMobileCtrl = constraints.maxWidth < 500;
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobileCtrl = constraints.maxWidth < 500;
 
-            final ch1Widget = _glassControlSwitch(
-              cs,
-              icon: Icons.layers_outlined,
-              iconColor: const Color(0xFF8B5CF6),
-              title: 'Đảo',
-              subtitle: 'Relay CH2 — Bật/tắt đảo',
-              isOn: _ch1,
-              onLabel: 'Đảo BẬT',
-              offLabel: 'Đảo TẮT',
-              onToggle: () {
-                final next = !_ch1;
-                setState(() => _ch1 = next);
-                _setRelay('ch2', next);
-              },
-            );
-            final ch2Widget = _glassControlSwitch(
-              cs,
-              icon: Icons.air,
-              iconColor: cs.primary,
-              title: 'Quạt Thông Gió',
-              subtitle: 'Relay CH2 — Kiểm soát dòng khí',
-              isOn: _ch2,
-              onLabel: 'Quạt BẬT',
-              offLabel: 'Quạt TẮT',
-              onToggle: () {
-                final next = !_ch2;
-                setState(() => _ch2 = next);
-                _setRelay('ch2', next);
-              },
-            );
-            final ch3Widget = _glassControlSwitch(
-              cs,
-              icon: Icons.water_outlined,
-              iconColor: AppColors.statusNormal,
-              title: 'Phun Nước Vi Sinh',
-              subtitle: 'Relay CH3 — Phun vi sinh vật',
-              isOn: _ch3,
-              onLabel: 'Phun Nước BẬT',
-              offLabel: 'Phun Nước TẮT',
-              onToggle: () {
-                final next = !_ch3;
-                setState(() => _ch3 = next);
-                _setRelay('ch3', next);
-              },
-            );
+              final ch1Widget = _glassControlSwitch(
+                cs,
+                icon: Icons.layers_outlined,
+                iconColor: const Color(0xFF8B5CF6),
+                title: 'Quạt thông gió',
+                subtitle: 'Relay CH1 — Bật/tắt quạt',
+                isOn: _ch1,
+                onLabel: 'Quạt BẬT',
+                offLabel: 'Quạt TẮT',
+                onToggle: () {
+                  final next = !_ch1;
+                  setState(() => _ch1 = next);
+                  _setRelay('relay_1', next);
+                },
+              );
+              final ch2Widget = _glassControlSwitch(
+                cs,
+                icon: Icons.air,
+                iconColor: cs.primary,
+                title: 'Phun vi sinh',
+                subtitle: 'Relay CH2 — Bật/tắt phun vi sinh',
+                isOn: _ch2,
+                onLabel: 'Phun BẬT',
+                offLabel: 'Phun TẮT',
+                onToggle: () {
+                  final next = !_ch2;
+                  setState(() => _ch2 = next);
+                  _setRelay('relay_2', next);
+                },
+              );
 
-            if (isMobileCtrl) {
+              if (isMobileCtrl) {
+                return Column(
+                  children: [
+                    ch1Widget,
+                    const SizedBox(height: 12),
+                    ch2Widget,
+                    const SizedBox(height: 12),
+                  ],
+                );
+              }
               return Column(
                 children: [
-                  ch1Widget,
+                  Row(
+                    children: [
+                      Expanded(child: ch1Widget),
+                      const SizedBox(width: 16),
+                      Expanded(child: ch2Widget),
+                      const SizedBox(width: 16),
+                    ],
+                  ),
                   const SizedBox(height: 12),
-                  ch2Widget,
-                  const SizedBox(height: 12),
-                  ch3Widget,
                 ],
               );
-            }
-            return Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: ch1Widget),
-                    const SizedBox(width: 16),
-                    Expanded(child: ch2Widget),
-                    const SizedBox(width: 16),
-                    Expanded(child: ch3Widget),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                // Row(
-                //   children: [
-                //     Expanded(child: ch3Widget),
-                //     const SizedBox(width: 16),
-                //     Expanded(child: const SizedBox()),
-                //   ],
-                // ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // ── HỆ THỐNG PHỤ TRỢ ─────────────────────────────────────────────
         // Text(
@@ -1098,7 +1100,7 @@ class _ControlStationState extends State<ControlStation> {
 
     final baseTemp = bin.temp;
     final baseCo2 = bin.co2.toDouble();
-    final baseMetan = bin.metan;
+    final baseMetan = _liveMethane ?? bin.metan;
 
     List<String> timeSlots;
     List<double> tempOffsets;
@@ -1129,7 +1131,7 @@ class _ControlStationState extends State<ControlStation> {
           time: timeSlots[i],
           temp: (baseTemp + tempOffsets[i]).clamp(0, 100).toDouble(),
           co2: (baseCo2 * co2Factors[i]).round(),
-          metan: (baseMetan * methaneFactors[i]).clamp(0, 100).toDouble(),
+          metan: (baseMetan * methaneFactors[i]).clamp(0, 5000).toDouble(),
         ),
       );
     }
@@ -1192,8 +1194,8 @@ class _ControlStationState extends State<ControlStation> {
         spots: metanSpots,
         chartData: chartData,
         minY: 0,
-        maxY: 20,
-        interval: 5,
+        maxY: 5000,
+        interval: 1000,
         isMobile: isMobile,
       ),
     ];
@@ -1310,7 +1312,7 @@ class _ControlStationState extends State<ControlStation> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: isMobile ? 180 : 200,
+            height: isMobile ? 240 : 280,
             width: double.infinity,
             child: LineChart(
               LineChartData(
@@ -1337,7 +1339,7 @@ class _ControlStationState extends State<ControlStation> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       interval: interval,
-                      reservedSize: 36,
+                      reservedSize: 45,
                       getTitlesWidget: (value, meta) {
                         return Text(
                           value % 1 == 0

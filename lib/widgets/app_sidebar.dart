@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_mode.dart';
 
 class AppSidebar extends StatefulWidget {
   final int selectedIndex;
@@ -137,6 +138,62 @@ class _AppSidebarState extends State<AppSidebar> {
               ),
             ),
           ),
+
+          // Mode badge
+          Builder(
+            builder: (context) {
+              final cs = Theme.of(context).colorScheme;
+              final isAdmin = AppMode.instance.isAdmin;
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isAdmin
+                      ? cs.primary.withOpacity(0.1)
+                      : cs.outline.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isAdmin
+                        ? cs.primary.withOpacity(0.3)
+                        : cs.outline.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isAdmin ? Icons.admin_panel_settings_outlined : Icons.visibility_outlined,
+                      size: 16,
+                      color: isAdmin ? cs.primary : cs.onSurface.withOpacity(0.5),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAdmin ? 'Quản Trị Viên' : 'Người dùng',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isAdmin ? cs.primary : cs.onSurface.withOpacity(0.6),
+                            ),
+                          ),
+                          // Text(
+                          //   isAdmin ? 'Đầy đủ quyền điều khiển' : 'Không có quyền chỉnh sửa',
+                          //   style: TextStyle(
+                          //     fontSize: 10,
+                          //     color: cs.onSurface.withOpacity(0.4),
+                          //   ),
+                          // ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
 
           // Settings
           Container(

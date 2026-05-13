@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'theme/app_theme.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/app_header.dart';
 import 'screens/dashboard_screen.dart';
 import 'firebase_options.dart';
+import 'services/app_mode.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppMode.instance.initialize(); // Đọc URL fragment trước khi build UI
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const BSLApp());
 }
@@ -80,6 +83,25 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _sidebarIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Lắng nghe khi user thay đổi hash URL (#administration) mà không reload trang
+    if (kIsWeb) {
+      _startHashChangeListener();
+    }
+  }
+
+  void _startHashChangeListener() {
+    // Poll mỗi 500ms — đơn giản, không cần dart:html
+    Future.doWhile(() async {
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return false;
+      setState(() {}); // rebuild — AppMode.isAdmin sẽ đọc lại Uri.base.fragment
+      return true; // tiếp tục lặp
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

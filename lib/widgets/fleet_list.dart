@@ -320,12 +320,12 @@ class FleetList extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(
-                                  Icons.thermostat_outlined,
-                                  size: 14,
-                                  color: cs.onSurface.withOpacity(0.5),
-                                ),
-                                const SizedBox(width: 4),
+                                // Icon(
+                                //   Icons.thermostat_outlined,
+                                //   size: 14,
+                                //   color: cs.onSurface.withOpacity(0.5),
+                                // ),
+                                // const SizedBox(width: 4),
                                 // Text(
                                 //   '${bin.temp}°C',
                                 //   style: TextStyle(
@@ -335,20 +335,20 @@ class FleetList extends StatelessWidget {
                                 //   ),
                                 // ),
                                 // const SizedBox(width: 12),
-                                Icon(
-                                  Icons.co2_outlined,
-                                  size: 14,
-                                  color: cs.onSurface.withValues(alpha: 0.5),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${bin.co2} ppm',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: _getCo2Color(bin.co2, cs),
-                                  ),
-                                ),
+                                // Icon(
+                                //   Icons.co2_outlined,
+                                //   size: 14,
+                                //   color: cs.onSurface.withValues(alpha: 0.5),
+                                // ),
+                                // const SizedBox(width: 4),
+                                // Text(
+                                //   '${bin.co2} ppm',
+                                //   style: TextStyle(
+                                //     fontSize: 12,
+                                //     fontWeight: FontWeight.w500,
+                                //     color: _getCo2Color(bin.co2, cs),
+                                //   ),
+                                // ),
                                 // const SizedBox(width: 12),
                                 // Icon(
                                 //   Icons.cloud_outlined,
@@ -403,12 +403,12 @@ class FleetList extends StatelessWidget {
             child: Row(
               children: [
                 _headerCell('ID THÙNG', flex: 2),
-                _headerCell('ĐỊA ĐIỂM', flex: 2),
-                _headerCell('MỨC ĐẦY', flex: 2),
+                _headerCell('ĐỊA ĐIỂM', flex: 4),
+                _headerCell('MỨC ĐẦY', flex: 3),
                 // _headerCell('NHIỆT ĐỘ', flex: 1),
                 // _headerCell('CO₂', flex: 1),
-                _headerCell('KHÍ METAN', flex: 1),
-                _headerCell('CẬP NHẬT', flex: 1),
+                _headerCell('KHÍ METAN', flex: 2),
+                _headerCell('CẬP NHẬT', flex: 2),
               ],
             ),
           ),
@@ -466,7 +466,7 @@ class FleetList extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        flex: 3,
+                        flex: 4,
                         child: Text(
                           bin.location,
                           style: TextStyle(
@@ -477,35 +477,32 @@ class FleetList extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        flex: 2,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 12, right: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${bin.fill}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: cs.onSurface.withValues(alpha: 0.5),
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${bin.fill}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurface.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: bin.fill / 100.0,
+                                minHeight: 6,
+                                backgroundColor: cs.outline.withValues(
+                                  alpha: 0.3,
+                                ),
+                                valueColor: AlwaysStoppedAnimation(
+                                  _getStatusColor(bin.status),
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: bin.fill / 100.0,
-                                  minHeight: 6,
-                                  backgroundColor: cs.outline.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                  valueColor: AlwaysStoppedAnimation(
-                                    _getStatusColor(bin.status),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       // Expanded(
@@ -531,7 +528,7 @@ class FleetList extends StatelessWidget {
                       //   ),
                       // ),
                       Expanded(
-                        flex: 1,
+                        flex: 2,
                         child: Text(
                           '${bin.metan} ppm',
                           style: TextStyle(

@@ -10,12 +10,14 @@ class SmartMap extends StatefulWidget {
   final void Function(String binId)? onNavigateToControl;
   final String? initialBinId;
   final List<BinData> bins;
+  final bool isAdmin;
 
   const SmartMap({
     super.key,
     this.onNavigateToControl,
     this.initialBinId,
     this.bins = MockData.bins,
+    this.isAdmin = true,
   });
 
   @override
@@ -160,6 +162,19 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   options: MapOptions(
                     initialCenter: const LatLng(16.0544, 108.2022), // Da Nang
                     initialZoom: 13.0,
+                    // Giới hạn vùng bản đồ trong lãnh thổ Việt Nam
+                    // Đông: ~109.5°E (bao gồm đảo Lý Sơn ~109.1°E)
+                    // Tây:  ~102.1°E (biên giới Lào/Campuchia)
+                    // Bắc:  ~23.5°N  (giáp Trung Quốc)
+                    // Nam:  ~8.0°N   (mũi Cà Mau)
+                    cameraConstraint: CameraConstraint.containCenter(
+                      bounds: LatLngBounds(
+                        const LatLng(8.0, 102.1),   // Tây Nam
+                        const LatLng(23.5, 109.5),  // Đông Bắc
+                      ),
+                    ),
+                    minZoom: 10.0,   // Không zoom out quá mức (thấy cả khu vực)
+                    maxZoom: 18.0,
                     onTap: (tapPosition, point) {
                       if (_isAddingMode) {
                         setState(() {
@@ -381,77 +396,30 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                   ),
                 ),
 
-                // Add marker button (FAB)
-                Positioned(
-                  left: 12,
-                  bottom: 12,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_isAddingMode)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.primary,
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.touch_app,
-                                size: 16,
-                                color: cs.onPrimary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Nhấn vào bản đồ để đặt thùng',
-                                style: TextStyle(
-                                  color: cs.onPrimary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(28),
-                          onTap: () {
-                            setState(() {
-                              _isAddingMode = !_isAddingMode;
-                              _pendingMarkerPosition = null;
-                              if (_isAddingMode) selectedBinId = null;
-                            });
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: _isAddingMode ? 16 : 12,
-                              vertical: 12,
+                // Add marker button (FAB) — chỉ hiển thị với Admin
+                if (widget.isAdmin)
+                  Positioned(
+                    left: 12,
+                    bottom: 12,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_isAddingMode)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: _isAddingMode ? cs.error : cs.primary,
-                              borderRadius: BorderRadius.circular(28),
+                              color: cs.primary,
+                              borderRadius: BorderRadius.circular(8),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
                               ],
                             ),
@@ -459,42 +427,90 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  _isAddingMode
-                                      ? Icons.close
-                                      : Icons.add_location_alt,
-                                  color:
-                                      _isAddingMode ? cs.onError : cs.onPrimary,
-                                  size: 20,
+                                  Icons.touch_app,
+                                  size: 16,
+                                  color: cs.onPrimary,
                                 ),
-                                if (_isAddingMode) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Hủy',
-                                    style: TextStyle(
-                                      color: cs.onError,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Nhấn vào bản đồ để đặt thùng',
+                                  style: TextStyle(
+                                    color: cs.onPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                ] else ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Thêm Thùng',
-                                    style: TextStyle(
-                                      color: cs.onPrimary,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ],
                             ),
                           ),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(28),
+                            onTap: () {
+                              setState(() {
+                                _isAddingMode = !_isAddingMode;
+                                _pendingMarkerPosition = null;
+                                if (_isAddingMode) selectedBinId = null;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: _isAddingMode ? 16 : 12,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _isAddingMode ? cs.error : cs.primary,
+                                borderRadius: BorderRadius.circular(28),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _isAddingMode
+                                        ? Icons.close
+                                        : Icons.add_location_alt,
+                                    color:
+                                        _isAddingMode ? cs.onError : cs.onPrimary,
+                                    size: 20,
+                                  ),
+                                  if (_isAddingMode) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Hủy',
+                                      style: TextStyle(
+                                        color: cs.onError,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ] else ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Thêm Thùng',
+                                      style: TextStyle(
+                                        color: cs.onPrimary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           );
@@ -703,28 +719,28 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
               const SizedBox(height: 12),
               Column(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DataTile(
-                          icon: Icons.thermostat_outlined,
-                          label: 'Nhiệt Độ',
-                          value: '${bin.temp}°C',
-                          cs: cs,
-                          isMobile: isMobile,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: _DataTile(
-                          label: 'CO₂',
-                          value: '${bin.co2} ppm',
-                          cs: cs,
-                          isMobile: isMobile,
-                        ),
-                      ),
-                    ],
-                  ),
+                  // Row(
+                  //   children: [
+                  //     Expanded(
+                  //       child: _DataTile(
+                  //         icon: Icons.thermostat_outlined,
+                  //         label: 'Nhiệt Độ',
+                  //         value: '${bin.temp}°C',
+                  //         cs: cs,
+                  //         isMobile: isMobile,
+                  //       ),
+                  //     ),
+                  //     const SizedBox(width: 6),
+                  //     Expanded(
+                  //       child: _DataTile(
+                  //         label: 'CO₂',
+                  //         value: '${bin.co2} ppm',
+                  //         cs: cs,
+                  //         isMobile: isMobile,
+                  //       ),
+                  //     ),
+                  //   ],
+                  // ),
                   const SizedBox(height: 6),
                   Row(
                     children: [

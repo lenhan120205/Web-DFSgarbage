@@ -9,7 +9,8 @@ import '../widgets/status_overview.dart';
 import '../widgets/smart_map.dart';
 import '../widgets/fleet_list.dart';
 import '../widgets/control_station.dart';
-import '../main.dart'; // Import to use NotificationItem and globalNotificationService
+import '../main.dart';
+import '../services/app_mode.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int activeViewIndex;
@@ -33,6 +34,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   
   // Track previous bin states to detect changes for real-time notifications
   final Map<String, String> _previousBinStates = {};
+
+  // Các thùng không còn sử dụng, cần ẩn đi khỏi web
+  static const List<String> _hiddenBinIds = [
+    'BSFL_BIN_01',
+    'BSFL_BIN_02',
+    'BSFL_BIN_03',
+    'BSFL_BIN_05',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +70,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required List<BinData> bins,
   }) {
     if (activeView == 1) {
+      final isAdmin = AppMode.instance.isAdmin;
       return Padding(
         padding: EdgeInsets.all(isMobile ? 12 : 24),
         child: SmartMap(
           bins: bins,
+          isAdmin: isAdmin,
           initialBinId: _mapBinId,
           onNavigateToControl: (binId) {
             setState(() => _controlBinId = binId);
@@ -103,7 +114,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           },
         );
       case 3:
-        return ControlStation(bins: bins, initialBinId: _controlBinId);
+        return ControlStation(
+          bins: bins,
+          initialBinId: _controlBinId,
+          isAdmin: AppMode.instance.isAdmin,
+        );
       default:
         return _buildDashboardHome(isMobile, bins);
     }
@@ -177,8 +192,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final id = _asString(deviceInfo['id'], fallback: deviceKey);
     final temp = _asDouble(measurements['temperature']);
     final co2 = _asInt(measurements['co2']);
+    final gasSensor = _toStringDynamicMap(current['gas_sensor']);
+    final methaneNode = _toStringDynamicMap(gasSensor['methane']);
+
     final methane = _asDouble(
-      measurements['methane_ppm'] ??
+      methaneNode['ch4_ppm'] ??
+          measurements['methane_ppm'] ??
           measurements['methane'] ??
           measurements['metan'],
     );
@@ -261,6 +280,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final bins = <BinData>[];
 
       root.forEach((key, value) {
+        // Ẩn các thùng không còn sử dụng
+        if (_hiddenBinIds.contains(key)) return;
+
         final node = _toStringDynamicMap(value);
         if (node.isEmpty) return;
 
@@ -269,7 +291,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return;
         }
 
-        bins.add(BinData.fromMap(node, fallbackId: key));
+        final bin = BinData.fromMap(node, fallbackId: key);
+        // Kiểm tra ID một lần nữa nếu nó nằm trong field của node
+        if (_hiddenBinIds.contains(bin.id)) return;
+
+        bins.add(bin);
       });
 
       bins.sort((a, b) => a.id.compareTo(b.id));
@@ -282,7 +308,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       for (var i = 0; i < rawValue.length; i++) {
         final node = _toStringDynamicMap(rawValue[i]);
         if (node.isEmpty) continue;
-        bins.add(BinData.fromMap(node, fallbackId: 'BIN-${i + 1}'));
+        final bin = BinData.fromMap(node, fallbackId: 'BIN-${i + 1}');
+        if (_hiddenBinIds.contains(bin.id)) continue;
+        bins.add(bin);
       }
       bins.sort((a, b) => a.id.compareTo(b.id));
       _checkForStateChanges(bins);
