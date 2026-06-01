@@ -50,12 +50,16 @@ class _ControlStationState extends State<ControlStation> {
   StreamSubscription<DatabaseEvent>? _statusSub;
   StreamSubscription<DatabaseEvent>? _methaneSub;
 
+  List<Map<String, dynamic>> _methaneHistory = [];
+  StreamSubscription<DatabaseEvent>? _historySub;
+
   @override
   void dispose() {
     _commandSub?.cancel();
     _cameraDataSub?.cancel();
     _statusSub?.cancel();
     _methaneSub?.cancel();
+    _historySub?.cancel();
     super.dispose();
   }
 
@@ -105,6 +109,45 @@ class _ControlStationState extends State<ControlStation> {
     _listenCameraData(binId);
     _listenBinStatus(binId);
     _listenMethane(binId);
+    _listenMethaneHistory(binId);
+  }
+
+  /// Lắng nghe lịch sử khí Metan từ Firebase
+  void _listenMethaneHistory(String binId) {
+    _historySub?.cancel();
+    
+    _historySub = FirebaseDatabase.instance
+        .ref('devices/$binId/current_bin_status/gas_sensor/history')
+        .orderByChild('timestamp')
+        .limitToLast(2000)
+        .onValue
+        .listen((event) {
+      final data = event.snapshot.value;
+      if (data is Map && mounted) {
+        final List<Map<String, dynamic>> parsedList = [];
+        data.forEach((key, value) {
+          if (value is Map) {
+            parsedList.add({
+              'key': key,
+              'ch4_ppm': (value['ch4_ppm'] as num?)?.toDouble() ?? 0.0,
+              'timestamp': value['timestamp'] ?? 0,
+              'hour': value['hour'] ?? 0,
+              'day': value['day'] ?? 0,
+              'month': value['month'] ?? 0,
+              'year': value['year'] ?? 0,
+            });
+          }
+        });
+        parsedList.sort((a, b) => (a['timestamp'] as num).compareTo(b['timestamp'] as num));
+        setState(() {
+          _methaneHistory = parsedList;
+        });
+      } else if (mounted) {
+        setState(() {
+          _methaneHistory = [];
+        });
+      }
+    });
   }
 
   /// Lắng nghe trạng thái thùng rác (fill_level, last_update)
@@ -1094,46 +1137,90 @@ class _ControlStationState extends State<ControlStation> {
     );
   }
 
-  /// Biểu đồ thống kê — 3 biểu đồ riêng biệt
+  /// Biểu đồ thống kê
   List<ChartPoint> _buildChartDataFromBin(BinData bin, String timeRange) {
     if (bin.status == 'inactive') return [];
 
-    final baseTemp = bin.temp;
-    final baseCo2 = bin.co2.toDouble();
-    final baseMetan = _liveMethane ?? bin.metan;
-
-    List<String> timeSlots;
-    List<double> tempOffsets;
-    List<double> co2Factors;
-    List<double> methaneFactors;
+    final points = <ChartPoint>[];
+    final now = DateTime.now();
 
     if (timeRange == 'Day') {
-      timeSlots = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'];
-      tempOffsets = [-1.5, -1.0, -0.4, 0.6, 0.8, 0.2, -0.5];
-      co2Factors = [0.75, 0.82, 0.9, 1.0, 1.08, 0.95, 0.85];
-      methaneFactors = [0.8, 0.85, 0.92, 1.0, 1.08, 0.95, 0.88];
-    } else if (timeRange == 'Week') {
-      timeSlots = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-      tempOffsets = [1.2, -0.5, 0.8, -1.1, 0.0, 0.5, -0.2];
-      co2Factors = [0.9, 1.0, 0.85, 1.1, 0.95, 1.05, 0.98];
-      methaneFactors = [0.95, 1.02, 0.88, 1.05, 0.92, 1.1, 0.96];
-    } else {
-      timeSlots = ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'];
-      tempOffsets = [-2.0, 1.5, 3.0, 4.5];
-      co2Factors = [0.8, 0.85, 0.9, 1.0];
-      methaneFactors = [0.82, 0.88, 0.95, 1.02];
-    }
+      // 24 điểm cho ngày hôm nay (00:00 -> 23:00)
+      for (int i = 0; i <= 23; i++) {
+        // Lọc dữ liệu trong ngày hôm nay và thuộc giờ i
+        final hourData = _methaneHistory.where((e) => 
+            e['day'] == now.day && 
+            e['month'] == now.month && 
+            e['year'] == now.year && 
+            e['hour'] == i);
+        
+        double avg = 0;
+        if (hourData.isNotEmpty) {
+          avg = hourData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / hourData.length;
+        }
 
-    final points = <ChartPoint>[];
-    for (var i = 0; i < timeSlots.length; i++) {
-      points.add(
-        ChartPoint(
+        points.add(ChartPoint(
+          time: '${i.toString().padLeft(2, '0')}:00',
+          temp: bin.temp,
+          co2: bin.co2,
+          metan: avg,
+        ));
+      }
+    } else if (timeRange == 'Week') {
+      // 7 ngày của tuần hiện tại (Thứ 2 -> Chủ nhật)
+      // Trong Dart, now.weekday trả về 1 (Thứ 2) -> 7 (Chủ nhật)
+      final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+      
+      final weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      
+      for (int i = 0; i < 7; i++) {
+        final currentDay = startOfWeek.add(Duration(days: i));
+        
+        final dayData = _methaneHistory.where((e) => 
+            e['day'] == currentDay.day && 
+            e['month'] == currentDay.month && 
+            e['year'] == currentDay.year);
+            
+        double avg = 0;
+        if (dayData.isNotEmpty) {
+          avg = dayData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / dayData.length;
+        }
+        
+        points.add(ChartPoint(
+          time: weekDays[i],
+          temp: bin.temp,
+          co2: bin.co2,
+          metan: avg,
+        ));
+      }
+    } else {
+      // Month: 4 tuần gần nhất
+      final timeSlots = ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'];
+      for (int i = 0; i < 4; i++) {
+        // Tính lùi: Tuần 4 là 7 ngày gần nhất, Tuần 3 là 7 ngày trước đó...
+        final startDaysAgo = (3 - i) * 7 + 7;
+        final endDaysAgo = (3 - i) * 7;
+        
+        final startDate = DateTime(now.year, now.month, now.day).subtract(Duration(days: startDaysAgo - 1));
+        final endDate = DateTime(now.year, now.month, now.day, 23, 59, 59).subtract(Duration(days: endDaysAgo));
+        
+        final weekData = _methaneHistory.where((e) {
+          final time = DateTime.fromMillisecondsSinceEpoch((e['timestamp'] as num).toInt());
+          return time.isAfter(startDate) && time.isBefore(endDate);
+        });
+
+        double avg = 0;
+        if (weekData.isNotEmpty) {
+          avg = weekData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / weekData.length;
+        }
+
+        points.add(ChartPoint(
           time: timeSlots[i],
-          temp: (baseTemp + tempOffsets[i]).clamp(0, 100).toDouble(),
-          co2: (baseCo2 * co2Factors[i]).round(),
-          metan: (baseMetan * methaneFactors[i]).clamp(0, 5000).toDouble(),
-        ),
-      );
+          temp: bin.temp,
+          co2: bin.co2,
+          metan: avg,
+        ));
+      }
     }
     return points;
   }
@@ -1161,31 +1248,23 @@ class _ControlStationState extends State<ControlStation> {
           return FlSpot(e.key.toDouble(), e.value.metan);
         }).toList();
 
+    // Tự động scale trục Y cho Khí Metan
+    double maxMetan = 0;
+    if (chartData.isNotEmpty) {
+      maxMetan = chartData.map((e) => e.metan).reduce((a, b) => a > b ? a : b);
+    }
+    
+    double chartMaxY;
+    if (maxMetan <= 1) {
+      chartMaxY = maxMetan == 0 ? 1.0 : maxMetan * 1.5;
+    } else if (maxMetan <= 10) {
+      chartMaxY = maxMetan * 1.5;
+    } else {
+      chartMaxY = ((maxMetan * 1.2) / 50).ceil() * 50.0;
+    }
+    double chartInterval = chartMaxY / 5;
+
     final charts = [
-      // _singleChart(
-      //   cs: cs,
-      //   title: 'NHIỆT ĐỘ',
-      //   unit: '°C',
-      //   color: AppColors.statusWarning,
-      //   spots: tempSpots,
-      //   chartData: chartData,
-      //   minY: 0,
-      //   maxY: 80,
-      //   interval: 20,
-      //   isMobile: isMobile,
-      // ),
-      // _singleChart(
-      //   cs: cs,
-      //   title: 'CO₂',
-      //   unit: 'ppm',
-      //   color: AppColors.statusNormal,
-      //   spots: co2Spots,
-      //   chartData: chartData,
-      //   minY: 0,
-      //   maxY: 2000,
-      //   interval: 500,
-      //   isMobile: isMobile,
-      // ),
       _singleChart(
         cs: cs,
         title: 'KHÍ METAN',
@@ -1194,8 +1273,8 @@ class _ControlStationState extends State<ControlStation> {
         spots: metanSpots,
         chartData: chartData,
         minY: 0,
-        maxY: 5000,
-        interval: 1000,
+        maxY: chartMaxY,
+        interval: chartInterval,
         isMobile: isMobile,
       ),
     ];
@@ -1344,7 +1423,7 @@ class _ControlStationState extends State<ControlStation> {
                         return Text(
                           value % 1 == 0
                               ? value.toInt().toString()
-                              : value.toStringAsFixed(1),
+                              : value.toStringAsFixed(maxY <= 1 ? 3 : (maxY <= 10 ? 2 : 1)),
                           style: TextStyle(
                             color: cs.onSurface.withValues(alpha: 0.5),
                             fontSize: 9,
@@ -1363,9 +1442,13 @@ class _ControlStationState extends State<ControlStation> {
                         if (index < 0 || index >= chartData.length) {
                           return const SizedBox();
                         }
-                        // Chỉ hiển thị label chẵn để tránh chồng chéo
-                        if (index % 2 != 0 && index != chartData.length - 1) {
-                          return const SizedBox();
+                        
+                        // Tránh chồng chéo label
+                        if (chartData.length > 7) {
+                          // Tab ngày (24 điểm): hiện cách nhau 4 tiếng (0, 4, 8, 12, 16, 20)
+                          if (index % 4 != 0) {
+                            return const SizedBox();
+                          }
                         }
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
@@ -1390,6 +1473,7 @@ class _ControlStationState extends State<ControlStation> {
                   LineChartBarData(
                     spots: spots,
                     isCurved: true,
+                    preventCurveOverShooting: true,
                     color: color,
                     barWidth: 2.5,
                     isStrokeCapRound: true,
@@ -1420,7 +1504,7 @@ class _ControlStationState extends State<ControlStation> {
                                 ? chartData[idx].time
                                 : '';
                         return LineTooltipItem(
-                          '$time\n${spot.y % 1 == 0 ? spot.y.toInt().toString() : spot.y.toStringAsFixed(1)} $unit',
+                          '$time\n${spot.y % 1 == 0 ? spot.y.toInt().toString() : spot.y.toString()} $unit',
                           TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
