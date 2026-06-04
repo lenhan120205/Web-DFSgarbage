@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+
 import '../data/mock_data.dart';
 import '../models/bin_data.dart';
 import '../theme/app_theme.dart';
-import 'package:firebase_database/firebase_database.dart';
+import '../utils/external_url_launcher.dart';
+import 'google_maps_embed.dart';
 
 class SmartMap extends StatefulWidget {
   final void Function(String binId)? onNavigateToControl;
@@ -25,15 +30,24 @@ class SmartMap extends StatefulWidget {
 }
 
 class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
-  final MapController _mapController = MapController();
+  static const LatLng _defaultCenter = LatLng(16.0544, 108.2022);
+  static const LatLng _southWestBound = LatLng(8.0, 102.1);
+  static const LatLng _northEastBound = LatLng(23.5, 109.5);
+  static const double _initialZoom = 13.0;
+  static const double _minZoom = 10.0;
+  static const double _maxZoom = 18.0;
+
   String? selectedBinId;
   late AnimationController _rippleController;
   late Animation<double> _rippleAnimation;
 
   late List<BinData> _allBins;
+  LatLng _mapCenter = _defaultCenter;
+  double _mapZoom = _initialZoom;
+  LatLng _embedCenter = _defaultCenter;
+  double _embedZoom = _initialZoom;
   bool _isAddingMode = false;
   LatLng? _pendingMarkerPosition;
-  int _customBinCounter = 0;
 
   @override
   void initState() {
@@ -49,11 +63,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (selectedBinId != null) {
-        final bin = _allBins.where((b) => b.id == selectedBinId).firstOrNull;
-        if (bin != null) {
-          _mapController.move(LatLng(bin.lat, bin.lng), 15.0);
-        }
+      final bin = _findSelectedBin();
+      if (bin != null && mounted) {
+        _centerOnBin(bin, zoom: 15.0, updateSelection: false);
       }
     });
   }
@@ -71,13 +83,9 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
 
     if (widget.initialBinId != null &&
         widget.initialBinId != oldWidget.initialBinId) {
-      final bin =
-          _allBins.where((b) => b.id == widget.initialBinId).firstOrNull;
+      final bin = _allBins.where((b) => b.id == widget.initialBinId).firstOrNull;
       if (bin != null) {
-        setState(() => selectedBinId = bin.id);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _mapController.move(LatLng(bin.lat, bin.lng), 15.0);
-        });
+        _centerOnBin(bin, zoom: 15.0);
       }
     }
   }
@@ -85,20 +93,26 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
   @override
   void dispose() {
     _rippleController.dispose();
-    _mapController.dispose();
     super.dispose();
+  }
+
+  BinData? _findSelectedBin() {
+    if (selectedBinId == null) return null;
+    return _allBins.where((b) => b.id == selectedBinId).firstOrNull;
   }
 
   Color _getStatusColor(String status) {
     switch (status) {
+      case 'warning':
       case 'near_full':
         return AppColors.statusWarning;
+      case 'critical':
       case 'full':
         return AppColors.statusCritical;
       case 'overload':
         return Colors.purple;
       case 'inactive':
-        return const Color(0xFF616161); // Đậm hơn (Grey 700) để dễ nhìn
+        return const Color(0xFF616161);
       case 'normal':
       default:
         return AppColors.statusNormal;
@@ -107,16 +121,18 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
 
   String _getStatusLabel(String status) {
     switch (status) {
-      case 'normal':
-        return 'Bình Thường';
+      case 'warning':
       case 'near_full':
         return 'Gần Đầy';
+      case 'critical':
       case 'full':
         return 'Đã Đầy Rác';
-      // case 'overload':
-      //   return 'Quá Tải';
+      case 'overload':
+        return 'Quá Tải';
       case 'inactive':
         return 'Ngừng Hoạt Động';
+      case 'normal':
+        return 'Bình Thường';
       default:
         return 'Không Rõ';
     }
@@ -128,394 +144,421 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
     final bins = _allBins;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
-    final selectedBin =
-        selectedBinId != null
-            ? bins.where((b) => b.id == selectedBinId).firstOrNull
-            : null;
+    final selectedBin = _findSelectedBin();
 
-    final popupWidth = isMobile ? 260.0 : 300.0;
-    // Tăng kích thước height để popup đủ chỗ không bị tràn nội dung
-    final popupEstimatedHeight = isMobile ? 310.0 : 360.0;
+    final popupWidth = isMobile ? 270.0 : 320.0;
+    final popupEstimatedHeight = isMobile ? 335.0 : 385.0;
 
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cs.outline.withOpacity(0.5)),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.5)),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final mapWidth = constraints.maxWidth;
+          final mapWidth =
+              constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : MediaQuery.of(context).size.width;
           final mapHeight =
-              constraints.maxHeight > 0
+              constraints.maxHeight.isFinite && constraints.maxHeight > 0
                   ? constraints.maxHeight
                   : (isMobile ? 400.0 : 500.0);
+          final mapSize = Size(mapWidth, mapHeight);
 
           return SizedBox(
             width: mapWidth,
             height: mapHeight,
             child: Stack(
               children: [
-                FlutterMap(
-                  mapController: _mapController,
-                  options: MapOptions(
-                    initialCenter: const LatLng(16.0544, 108.2022), // Da Nang
-                    initialZoom: 13.0,
-                    // Giới hạn vùng bản đồ trong lãnh thổ Việt Nam
-                    // Đông: ~109.5°E (bao gồm đảo Lý Sơn ~109.1°E)
-                    // Tây:  ~102.1°E (biên giới Lào/Campuchia)
-                    // Bắc:  ~23.5°N  (giáp Trung Quốc)
-                    // Nam:  ~8.0°N   (mũi Cà Mau)
-                    cameraConstraint: CameraConstraint.containCenter(
-                      bounds: LatLngBounds(
-                        const LatLng(8.0, 102.1),   // Tây Nam
-                        const LatLng(23.5, 109.5),  // Đông Bắc
-                      ),
-                    ),
-                    minZoom: 10.0,   // Không zoom out quá mức (thấy cả khu vực)
-                    maxZoom: 18.0,
-                    onTap: (tapPosition, point) {
-                      if (_isAddingMode) {
-                        setState(() {
-                          _pendingMarkerPosition = point;
-                          selectedBinId = null;
-                        });
-                        _showAddMarkerDialog(context, point);
-                      } else {
-                        if (selectedBinId != null) {
-                          setState(() => selectedBinId = null);
-                        }
-                      }
-                    },
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.example.dfsgarbage',
-                    ),
-                    MarkerLayer(
-                      markers: [
-                        ...bins.map((bin) {
-                          final isInactive = bin.status == 'inactive';
-                          final statusColor = _getStatusColor(bin.status);
-                          final markerSize = isMobile ? 36.0 : 48.0;
-                          final dotSize = isMobile ? 28.0 : 36.0;
-                          final innerDot = isMobile ? 6.0 : 8.0;
-
-                          return Marker(
-                            point: LatLng(bin.lat, bin.lng),
-                            width: markerSize,
-                            height: markerSize,
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  selectedBinId = bin.id;
-                                  _pendingMarkerPosition = null;
-                                });
-                                // Tự động center map về bin được chọn
-                                _mapController.move(
-                                  LatLng(bin.lat, bin.lng),
-                                  _mapController.camera.zoom,
-                                );
-                              },
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  if (!isInactive)
-                                    AnimatedBuilder(
-                                      animation: _rippleAnimation,
-                                      builder: (context, child) {
-                                        return Container(
-                                          width:
-                                              markerSize *
-                                              (0.6 +
-                                                  _rippleAnimation.value * 0.4),
-                                          height:
-                                              markerSize *
-                                              (0.6 +
-                                                  _rippleAnimation.value * 0.4),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: statusColor.withValues(
-                                                alpha:
-                                                    0.4 *
-                                                    (1 -
-                                                        _rippleAnimation.value),
-                                              ),
-                                              width: 2,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  Container(
-                                    width: dotSize,
-                                    height: dotSize,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                          isInactive
-                                              ? statusColor.withValues(
-                                                alpha: 0.8,
-                                              ) // Nền xanh/đỏ nhạt, nhưng inactive đậm hẳn
-                                              : statusColor.withValues(
-                                                alpha: 0.15,
-                                              ),
-                                      border: Border.all(
-                                        color:
-                                            isInactive
-                                                ? Colors.white
-                                                : statusColor,
-                                        width: isInactive ? 1.5 : 2,
-                                      ),
-                                      boxShadow:
-                                          isInactive
-                                              ? [
-                                                BoxShadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.3),
-                                                  blurRadius: 4,
-                                                ),
-                                              ]
-                                              : null,
-                                    ),
-                                    child: Center(
-                                      child:
-                                          isInactive
-                                              ? Icon(
-                                                Icons.wifi_off,
-                                                size: isMobile ? 14 : 18,
-                                                color: Colors.white,
-                                              ) // Chuyển icon sang trắng nổi bật
-                                              : Container(
-                                                width: innerDot,
-                                                height: innerDot,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: statusColor,
-                                                ),
-                                              ),
-                                    ),
-                                  ),
-                                  if (selectedBinId == bin.id)
-                                    Container(
-                                      width: markerSize,
-                                      height: markerSize,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: cs.primary,
-                                          width: 2,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                        if (_pendingMarkerPosition != null && _isAddingMode)
-                          Marker(
-                            point: _pendingMarkerPosition!,
-                            width: 40,
-                            height: 40,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: cs.primary.withValues(alpha: 0.2),
-                                border: Border.all(color: cs.primary, width: 2),
-                              ),
-                              child: Icon(
-                                Icons.add_location,
-                                size: 20,
-                                color: cs.primary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    // Marker Layer riêng cho Popup để bám chặt vào vị trí Map
-                    if (selectedBin != null)
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: LatLng(selectedBin.lat, selectedBin.lng),
-                            width: popupWidth,
-                            height: popupEstimatedHeight,
-                            alignment: Alignment.bottomCenter,
-                            child: FractionalTranslation(
-                              translation: const Offset(0, -0.1),
-                              child: _buildPopupCard(selectedBin, cs, isMobile),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
+                Positioned.fill(
+                  child: _buildGoogleMapBase(cs),
                 ),
-
-                // Top Legend
+                Positioned.fill(child: _buildInteractionLayer(mapSize)),
+                ..._buildMarkerOverlays(
+                  bins: bins,
+                  selectedBin: selectedBin,
+                  cs: cs,
+                  isMobile: isMobile,
+                  mapSize: mapSize,
+                  popupWidth: popupWidth,
+                  popupEstimatedHeight: popupEstimatedHeight,
+                ),
                 Positioned(
                   top: 12,
                   right: 12,
                   child: _buildMapLegend(cs, isMobile),
                 ),
-
-                // Map control buttons (Zoom)
                 Positioned(
                   right: 12,
                   bottom: 12,
-                  child: Column(
-                    children: [
-                      FloatingActionButton.small(
-                        heroTag: 'zoomIn',
-                        backgroundColor: cs.surface,
-                        onPressed: () {
-                          _mapController.move(
-                            _mapController.camera.center,
-                            _mapController.camera.zoom + 1,
-                          );
-                        },
-                        child: Icon(Icons.add, color: cs.onSurface),
-                      ),
-                      const SizedBox(height: 8),
-                      FloatingActionButton.small(
-                        heroTag: 'zoomOut',
-                        backgroundColor: cs.surface,
-                        onPressed: () {
-                          _mapController.move(
-                            _mapController.camera.center,
-                            _mapController.camera.zoom - 1,
-                          );
-                        },
-                        child: Icon(Icons.remove, color: cs.onSurface),
-                      ),
-                    ],
-                  ),
+                  child: _buildZoomControls(cs),
                 ),
-
-                // Add marker button (FAB) — chỉ hiển thị với Admin
                 if (widget.isAdmin)
                   Positioned(
                     left: 12,
                     bottom: 12,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_isAddingMode)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.primary,
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.touch_app,
-                                  size: 16,
-                                  color: cs.onPrimary,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Nhấn vào bản đồ để đặt thùng',
-                                  style: TextStyle(
-                                    color: cs.onPrimary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(28),
-                            onTap: () {
-                              setState(() {
-                                _isAddingMode = !_isAddingMode;
-                                _pendingMarkerPosition = null;
-                                if (_isAddingMode) selectedBinId = null;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: _isAddingMode ? 16 : 12,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _isAddingMode ? cs.error : cs.primary,
-                                borderRadius: BorderRadius.circular(28),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.2),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _isAddingMode
-                                        ? Icons.close
-                                        : Icons.add_location_alt,
-                                    color:
-                                        _isAddingMode ? cs.onError : cs.onPrimary,
-                                    size: 20,
-                                  ),
-                                  if (_isAddingMode) ...[
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Hủy',
-                                      style: TextStyle(
-                                        color: cs.onError,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ] else ...[
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Thêm Thùng',
-                                      style: TextStyle(
-                                        color: cs.onPrimary,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _buildAddMarkerButton(cs),
                   ),
               ],
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildGoogleMapBase(ColorScheme cs) {
+    final embedUrl = _googleMapsEmbedUrl(_embedCenter, _embedZoom);
+    final viewType = 'google-maps-embed-${embedUrl.hashCode.abs()}';
+
+    return ColoredBox(
+      color: cs.surfaceContainerHighest,
+      child: GoogleMapsEmbed(
+        viewType: viewType,
+        embedUrl: embedUrl,
+      ),
+    );
+  }
+
+  Widget _buildInteractionLayer(Size mapSize) {
+    return Listener(
+      onPointerSignal: (signal) {
+        if (signal is PointerScrollEvent) {
+          _changeZoom(signal.scrollDelta.dy < 0 ? 1 : -1);
+        }
+      },
+      child: MouseRegion(
+        cursor:
+            _isAddingMode
+                ? SystemMouseCursors.precise
+                : SystemMouseCursors.grab,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) {
+            final point = _screenToLatLng(details.localPosition, mapSize);
+            if (_isAddingMode) {
+              setState(() {
+                _pendingMarkerPosition = point;
+                selectedBinId = null;
+              });
+              _showAddMarkerDialog(context, point);
+              return;
+            }
+
+            if (selectedBinId != null) {
+              setState(() => selectedBinId = null);
+            }
+          },
+          onDoubleTap: () => _changeZoom(1),
+          onPanUpdate: (details) {
+            if (_isAddingMode) return;
+            final centerWorld = _latLngToWorld(_mapCenter, _mapZoom);
+            final nextWorld = centerWorld - details.delta;
+            setState(() {
+              _mapCenter = _clampLatLng(_worldToLatLng(nextWorld, _mapZoom));
+            });
+          },
+          onPanEnd: (_) {
+            setState(() {
+              _embedCenter = _mapCenter;
+            });
+          },
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildMarkerOverlays({
+    required List<BinData> bins,
+    required BinData? selectedBin,
+    required ColorScheme cs,
+    required bool isMobile,
+    required Size mapSize,
+    required double popupWidth,
+    required double popupEstimatedHeight,
+  }) {
+    final children = <Widget>[];
+
+    for (final bin in bins) {
+      final markerSize = isMobile ? 36.0 : 48.0;
+      final offset = _latLngToScreen(LatLng(bin.lat, bin.lng), mapSize);
+      if (!_isVisibleOnMap(offset, mapSize, markerSize)) continue;
+
+      children.add(
+        Positioned(
+          left: offset.dx - markerSize / 2,
+          top: offset.dy - markerSize / 2,
+          width: markerSize,
+          height: markerSize,
+          child: _buildBinMarker(bin, cs, isMobile),
+        ),
+      );
+    }
+
+    if (_pendingMarkerPosition != null && _isAddingMode) {
+      final markerSize = isMobile ? 38.0 : 42.0;
+      final offset = _latLngToScreen(_pendingMarkerPosition!, mapSize);
+      if (_isVisibleOnMap(offset, mapSize, markerSize)) {
+        children.add(
+          Positioned(
+            left: offset.dx - markerSize / 2,
+            top: offset.dy - markerSize / 2,
+            width: markerSize,
+            height: markerSize,
+            child: _buildPendingMarker(cs),
+          ),
+        );
+      }
+    }
+
+    if (selectedBin != null) {
+      final offset = _latLngToScreen(
+        LatLng(selectedBin.lat, selectedBin.lng),
+        mapSize,
+      );
+      if (_isVisibleOnMap(offset, mapSize, popupWidth / 2)) {
+        final effectivePopupWidth = math.min(
+          popupWidth,
+          math.max(220.0, mapSize.width - 24),
+        );
+        final popupLeft = _clampDouble(
+          offset.dx - effectivePopupWidth / 2,
+          8,
+          mapSize.width - effectivePopupWidth - 8,
+        );
+        final popupTop = _clampDouble(
+          offset.dy - popupEstimatedHeight - 20,
+          8,
+          mapSize.height - popupEstimatedHeight - 8,
+        );
+
+        children.add(
+          Positioned(
+            left: popupLeft,
+            top: popupTop,
+            width: effectivePopupWidth,
+            height: popupEstimatedHeight,
+            child: _buildPopupCard(selectedBin, cs, isMobile),
+          ),
+        );
+      }
+    }
+
+    return children;
+  }
+
+  Widget _buildBinMarker(BinData bin, ColorScheme cs, bool isMobile) {
+    final isInactive = bin.status == 'inactive';
+    final statusColor = _getStatusColor(bin.status);
+    final markerSize = isMobile ? 36.0 : 48.0;
+    final dotSize = isMobile ? 28.0 : 36.0;
+    final innerDot = isMobile ? 6.0 : 8.0;
+
+    return GestureDetector(
+      onTap: () => _centerOnBin(bin),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (!isInactive)
+            AnimatedBuilder(
+              animation: _rippleAnimation,
+              builder: (context, child) {
+                return Container(
+                  width: markerSize * (0.6 + _rippleAnimation.value * 0.4),
+                  height: markerSize * (0.6 + _rippleAnimation.value * 0.4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: statusColor.withValues(
+                        alpha: 0.4 * (1 - _rippleAnimation.value),
+                      ),
+                      width: 2,
+                    ),
+                  ),
+                );
+              },
+            ),
+          Container(
+            width: dotSize,
+            height: dotSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color:
+                  isInactive
+                      ? statusColor.withValues(alpha: 0.8)
+                      : statusColor.withValues(alpha: 0.15),
+              border: Border.all(
+                color: isInactive ? Colors.white : statusColor,
+                width: isInactive ? 1.5 : 2,
+              ),
+              boxShadow:
+                  isInactive
+                      ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.3),
+                          blurRadius: 4,
+                        ),
+                      ]
+                      : null,
+            ),
+            child: Center(
+              child:
+                  isInactive
+                      ? Icon(
+                        Icons.wifi_off,
+                        size: isMobile ? 14 : 18,
+                        color: Colors.white,
+                      )
+                      : Container(
+                        width: innerDot,
+                        height: innerDot,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor,
+                        ),
+                      ),
+            ),
+          ),
+          if (selectedBinId == bin.id)
+            Container(
+              width: markerSize,
+              height: markerSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: cs.primary, width: 2),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingMarker(ColorScheme cs) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: cs.primary.withValues(alpha: 0.2),
+        border: Border.all(color: cs.primary, width: 2),
+      ),
+      child: Icon(
+        Icons.add_location,
+        size: 20,
+        color: cs.primary,
+      ),
+    );
+  }
+
+  Widget _buildZoomControls(ColorScheme cs) {
+    return Column(
+      children: [
+        FloatingActionButton.small(
+          heroTag: 'zoomIn',
+          backgroundColor: cs.surface,
+          onPressed: () => _changeZoom(1),
+          child: Icon(Icons.add, color: cs.onSurface),
+        ),
+        const SizedBox(height: 8),
+        FloatingActionButton.small(
+          heroTag: 'zoomOut',
+          backgroundColor: cs.surface,
+          onPressed: () => _changeZoom(-1),
+          child: Icon(Icons.remove, color: cs.onSurface),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddMarkerButton(ColorScheme cs) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_isAddingMode)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: cs.primary,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.touch_app, size: 16, color: cs.onPrimary),
+                const SizedBox(width: 6),
+                Text(
+                  'Nhấn vào bản đồ để đặt thùng',
+                  style: TextStyle(
+                    color: cs.onPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: () {
+              setState(() {
+                _isAddingMode = !_isAddingMode;
+                _pendingMarkerPosition = null;
+                if (_isAddingMode) selectedBinId = null;
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: EdgeInsets.symmetric(
+                horizontal: _isAddingMode ? 16 : 12,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: _isAddingMode ? cs.error : cs.primary,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _isAddingMode ? Icons.close : Icons.add_location_alt,
+                    color: _isAddingMode ? cs.onError : cs.onPrimary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _isAddingMode ? 'Hủy' : 'Thêm Thùng',
+                    style: TextStyle(
+                      color: _isAddingMode ? cs.onError : cs.onPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -553,8 +596,6 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
           _legendItem(cs, AppColors.statusWarning, 'Gần đầy rác', Icons.circle),
           const SizedBox(height: 4),
           _legendItem(cs, AppColors.statusCritical, 'Đã đầy rác', Icons.circle),
-          // const SizedBox(height: 4),
-          // _legendItem(cs, Colors.purple, 'Quá tải', Icons.dangerous),
           const SizedBox(height: 4),
           _legendItem(
             cs,
@@ -590,12 +631,12 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
       alignment: Alignment.bottomCenter,
       child: Container(
         decoration: BoxDecoration(
-          color: cs.surface.withOpacity(0.97),
+          color: cs.surface.withValues(alpha: 0.97),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: cs.outline.withOpacity(0.4)),
+          border: Border.all(color: cs.outline.withValues(alpha: 0.4)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.18),
+              color: Colors.black.withValues(alpha: 0.18),
               blurRadius: 24,
               offset: const Offset(0, 8),
             ),
@@ -618,7 +659,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: cs.onSurface.withOpacity(0.5),
+                            color: cs.onSurface.withValues(alpha: 0.5),
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -642,9 +683,8 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: _getStatusColor(
-                                  bin.status,
-                                ).withOpacity(0.15),
+                                color: _getStatusColor(bin.status)
+                                    .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -691,7 +731,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                     'Mức Độ Đầy',
                     style: TextStyle(
                       fontSize: 11,
-                      color: cs.onSurface.withOpacity(0.5),
+                      color: cs.onSurface.withValues(alpha: 0.5),
                     ),
                   ),
                   Text(
@@ -708,7 +748,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
-                  value: bin.fill / 100.0,
+                  value: (bin.fill.clamp(0, 100)) / 100.0,
                   minHeight: 5,
                   backgroundColor: cs.outline.withValues(alpha: 0.3),
                   valueColor: AlwaysStoppedAnimation(
@@ -717,52 +757,25 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                 ),
               ),
               const SizedBox(height: 12),
-              Column(
+              Row(
                 children: [
-                  // Row(
-                  //   children: [
-                  //     Expanded(
-                  //       child: _DataTile(
-                  //         icon: Icons.thermostat_outlined,
-                  //         label: 'Nhiệt Độ',
-                  //         value: '${bin.temp}°C',
-                  //         cs: cs,
-                  //         isMobile: isMobile,
-                  //       ),
-                  //     ),
-                  //     const SizedBox(width: 6),
-                  //     Expanded(
-                  //       child: _DataTile(
-                  //         label: 'CO₂',
-                  //         value: '${bin.co2} ppm',
-                  //         cs: cs,
-                  //         isMobile: isMobile,
-                  //       ),
-                  //     ),
-                  //   ],
-                  // ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DataTile(
-                          label: 'Khí Metan',
-                          value: '${bin.metan} ppm',
-                          cs: cs,
-                          isMobile: isMobile,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: _DataTile(
-                          icon: Icons.info_outline,
-                          label: 'Trạng Thái',
-                          value: _getStatusLabel(bin.status),
-                          cs: cs,
-                          isMobile: isMobile,
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child: _DataTile(
+                      label: 'Khí Metan',
+                      value: '${bin.metan} ppm',
+                      cs: cs,
+                      isMobile: isMobile,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _DataTile(
+                      icon: Icons.info_outline,
+                      label: 'Trạng Thái',
+                      value: _getStatusLabel(bin.status),
+                      cs: cs,
+                      isMobile: isMobile,
+                    ),
                   ),
                 ],
               ),
@@ -796,6 +809,30 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openDirections(bin),
+                      icon: const Icon(Icons.directions, size: 16),
+                      label: Text(
+                        isMobile ? 'Maps' : 'Chỉ Đường',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.primary,
+                        padding: EdgeInsets.symmetric(
+                          vertical: isMobile ? 10 : 12,
+                          horizontal: 8,
+                        ),
+                        side: BorderSide(
+                          color: cs.primary.withValues(alpha: 0.35),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
                   if (bin.id.startsWith('BIN-C')) ...[
                     const SizedBox(width: 6),
                     SizedBox(
@@ -803,7 +840,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                       child: IconButton(
                         onPressed: () => _confirmDeleteBin(bin),
                         style: IconButton.styleFrom(
-                          backgroundColor: cs.error.withOpacity(0.1),
+                          backgroundColor: cs.error.withValues(alpha: 0.1),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -879,7 +916,10 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                             _allBins.map((bin) {
                               return DropdownMenuItem(
                                 value: bin.id,
-                                child: Text('${bin.id} - ${bin.name}', overflow: TextOverflow.ellipsis,),
+                                child: Text(
+                                  '${bin.id} - ${bin.name}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               );
                             }).toList(),
                         onChanged: (v) {
@@ -931,6 +971,7 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                 FilledButton.icon(
                   onPressed: () async {
                     if (selectedBinToAssign == null) return;
+                    final navigator = Navigator.of(ctx);
 
                     final lat =
                         double.tryParse(latController.text) ?? point.latitude;
@@ -944,18 +985,21 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                       await FirebaseDatabase.instance
                           .ref('devices/$selectedBinToAssign/location/lng')
                           .set(lng);
-                      
-                      // Also set in current_bin_status for completeness (optional)
                       await FirebaseDatabase.instance
-                          .ref('devices/$selectedBinToAssign/current_bin_status/lat')
+                          .ref(
+                            'devices/$selectedBinToAssign/current_bin_status/lat',
+                          )
                           .set(lat);
                       await FirebaseDatabase.instance
-                          .ref('devices/$selectedBinToAssign/current_bin_status/lng')
+                          .ref(
+                            'devices/$selectedBinToAssign/current_bin_status/lng',
+                          )
                           .set(lng);
                     } catch (e) {
                       debugPrint('Error updating location to Firebase: $e');
                     }
 
+                    if (!mounted) return;
                     setState(() {
                       final index = _allBins.indexWhere(
                         (b) => b.id == selectedBinToAssign,
@@ -966,17 +1010,14 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
                           lng: lng,
                         );
                       }
-                      
+
                       _pendingMarkerPosition = null;
                       _isAddingMode = false;
                       selectedBinId = selectedBinToAssign;
+                      _mapCenter = _clampLatLng(LatLng(lat, lng));
+                      _embedCenter = _mapCenter;
                     });
-                    
-                    _mapController.move(
-                      LatLng(lat, lng),
-                      _mapController.camera.zoom,
-                    );
-                    Navigator.of(ctx).pop();
+                    navigator.pop();
                   },
                   icon: const Icon(Icons.check, size: 18),
                   label: const Text('Lưu Tọa Độ'),
@@ -1017,6 +1058,122 @@ class _SmartMapState extends State<SmartMap> with TickerProviderStateMixin {
             ],
           ),
     );
+  }
+
+  void _centerOnBin(
+    BinData bin, {
+    double? zoom,
+    bool updateSelection = true,
+  }) {
+    setState(() {
+      if (updateSelection) selectedBinId = bin.id;
+      _pendingMarkerPosition = null;
+      final nextCenter = _clampLatLng(LatLng(bin.lat, bin.lng));
+      _mapCenter = nextCenter;
+      _embedCenter = nextCenter;
+      if (zoom != null) {
+        final nextZoom = _clampZoom(zoom);
+        _mapZoom = nextZoom;
+        _embedZoom = nextZoom;
+      }
+    });
+  }
+
+  void _changeZoom(int delta) {
+    setState(() {
+      final nextZoom = _clampZoom(_mapZoom + delta);
+      _mapZoom = nextZoom;
+      _embedZoom = nextZoom;
+      _embedCenter = _mapCenter;
+    });
+  }
+
+  void _openDirections(BinData bin) {
+    openExternalUrl(_googleMapsDirectionsUrl(bin));
+  }
+
+  String _googleMapsEmbedUrl(LatLng point, double zoomValue) {
+    final lat = point.latitude.toStringAsFixed(6);
+    final lng = point.longitude.toStringAsFixed(6);
+    final zoom = zoomValue.round().clamp(_minZoom.round(), _maxZoom.round());
+    return 'https://www.google.com/maps?q=$lat,$lng&z=$zoom&output=embed';
+  }
+
+  String _googleMapsDirectionsUrl(BinData bin) {
+    final lat = bin.lat.toStringAsFixed(6);
+    final lng = bin.lng.toStringAsFixed(6);
+    return 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving';
+  }
+
+  LatLng _clampLatLng(LatLng point) {
+    final lat = point.latitude.clamp(
+      _southWestBound.latitude,
+      _northEastBound.latitude,
+    );
+    final lng = point.longitude.clamp(
+      _southWestBound.longitude,
+      _northEastBound.longitude,
+    );
+    return LatLng(lat.toDouble(), lng.toDouble());
+  }
+
+  double _clampZoom(double zoom) {
+    return zoom.clamp(_minZoom, _maxZoom).toDouble();
+  }
+
+  bool _isVisibleOnMap(Offset offset, Size size, double margin) {
+    return offset.dx >= -margin &&
+        offset.dx <= size.width + margin &&
+        offset.dy >= -margin &&
+        offset.dy <= size.height + margin;
+  }
+
+  Offset _latLngToScreen(LatLng point, Size size) {
+    final world = _latLngToWorld(point, _mapZoom);
+    final centerWorld = _latLngToWorld(_mapCenter, _mapZoom);
+    return Offset(
+      world.dx - centerWorld.dx + size.width / 2,
+      world.dy - centerWorld.dy + size.height / 2,
+    );
+  }
+
+  LatLng _screenToLatLng(Offset screenPoint, Size size) {
+    final centerWorld = _latLngToWorld(_mapCenter, _mapZoom);
+    final world = Offset(
+      centerWorld.dx + screenPoint.dx - size.width / 2,
+      centerWorld.dy + screenPoint.dy - size.height / 2,
+    );
+    return _clampLatLng(_worldToLatLng(world, _mapZoom));
+  }
+
+  Offset _latLngToWorld(LatLng point, double zoom) {
+    final scale = 256.0 * math.pow(2.0, zoom).toDouble();
+    final sinLat = math
+        .sin(point.latitude * math.pi / 180.0)
+        .clamp(-0.9999, 0.9999)
+        .toDouble();
+    final x = (point.longitude + 180.0) / 360.0 * scale;
+    final y =
+        (0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi)) *
+        scale;
+    return Offset(x, y);
+  }
+
+  LatLng _worldToLatLng(Offset world, double zoom) {
+    final scale = 256.0 * math.pow(2.0, zoom).toDouble();
+    final lng = world.dx / scale * 360.0 - 180.0;
+    final n = math.pi - 2.0 * math.pi * world.dy / scale;
+    final lat = 180.0 / math.pi * math.atan(_sinh(n));
+    return LatLng(lat, lng);
+  }
+
+  double _sinh(double value) {
+    return (math.exp(value) - math.exp(-value)) / 2.0;
+  }
+
+  double _clampDouble(double value, double min, double max) {
+    if (max < min) return min;
+    return value.clamp(min, max).toDouble();
   }
 }
 
