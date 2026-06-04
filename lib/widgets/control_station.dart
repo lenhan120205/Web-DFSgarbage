@@ -30,7 +30,7 @@ class _ControlStationState extends State<ControlStation> {
   bool wasteFilter = true;
   late String selectedBin;
 
-  String _chartTimeRange = 'Day'; // 'Day', 'Week', 'Month'
+  String _chartTimeRange = 'Today'; // 'Today', '24h', 'Week', 'Month'
 
   // Relay states (ch1=sàn phân, ch2=quạt thông gió, ch3=phun nước vi sinh)
   bool _ch1 = false;
@@ -92,19 +92,19 @@ class _ControlStationState extends State<ControlStation> {
         .ref('devices/$binId/commands')
         .onValue
         .listen((event) {
-      final data = event.snapshot.value;
-      if (data is Map && mounted) {
-        setState(() {
-          // Relays (relay_1, relay_2, relay_3, relay_4 directly under commands)
-          _ch1 = (data['relay_1'] as bool?) ?? false;
-          _ch2 = (data['relay_2'] as bool?) ?? false;
-          _ch3 = (data['relay_3'] as bool?) ?? false;
+          final data = event.snapshot.value;
+          if (data is Map && mounted) {
+            setState(() {
+              // Relays (relay_1, relay_2, relay_3, relay_4 directly under commands)
+              _ch1 = (data['relay_1'] as bool?) ?? false;
+              _ch2 = (data['relay_2'] as bool?) ?? false;
+              _ch3 = (data['relay_3'] as bool?) ?? false;
 
-          // Camera (capture_now directly under commands)
-          _captureRequest = (data['capture_now'] as bool?) ?? false;
+              // Camera (capture_now directly under commands)
+              _captureRequest = (data['capture_now'] as bool?) ?? false;
+            });
+          }
         });
-      }
-    });
 
     _listenCameraData(binId);
     _listenBinStatus(binId);
@@ -112,14 +112,17 @@ class _ControlStationState extends State<ControlStation> {
     _listenMethaneHistory(binId);
   }
 
-  /// Lắng nghe lịch sử khí Metan từ Firebase
+  /// Lắng nghe lịch sử khí Metan từ Firebase (chỉ 24h qua để tiết kiệm băng thông)
   void _listenMethaneHistory(String binId) {
     _historySub?.cancel();
-    
+
+    // Lấy timestamp của 24h trước
+    final yesterday = DateTime.now().subtract(const Duration(hours: 24)).millisecondsSinceEpoch;
+
     _historySub = FirebaseDatabase.instance
         .ref('devices/$binId/current_bin_status/gas_sensor/history')
-        .orderByChild('timestamp')
-        .limitToLast(2000)
+        .orderByChild('timestamp') // BẮT BUỘC: Phải có Rules .indexOn: ["timestamp"] trên Firebase
+        .startAt(yesterday)
         .onValue
         .listen((event) {
       final data = event.snapshot.value;
@@ -147,13 +150,20 @@ class _ControlStationState extends State<ControlStation> {
           _methaneHistory = [];
         });
       }
+    }, onError: (error) {
+      debugPrint('_listenMethaneHistory error: $error');
+      if (mounted) {
+        setState(() {
+          _methaneHistory = [];
+        });
+      }
     });
   }
 
   /// Lắng nghe trạng thái thùng rác (fill_level, last_update)
   void _listenBinStatus(String binId) {
     _statusSub?.cancel();
-    
+
     // Reset state early when switching bins
     setState(() {
       _fillLevel = null;
@@ -164,38 +174,41 @@ class _ControlStationState extends State<ControlStation> {
         .ref('devices/$binId/current_bin_status/status')
         .onValue
         .listen((event) {
-      final data = event.snapshot.value;
-      if (data is Map && mounted) {
-        final newFillLevel = data['fill_level'] as String?;
-        final currentLastUpdate = data['last_update'] as String?;
+          final data = event.snapshot.value;
+          if (data is Map && mounted) {
+            final newFillLevel = data['fill_level'] as String?;
+            final currentLastUpdate = data['last_update'] as String?;
 
-        if (newFillLevel != null && _fillLevel != null && newFillLevel != _fillLevel) {
-          // Changed fill level! Update Firebase with current mobile time.
-          final now = DateTime.now();
-          final formattedTime = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-          
-          FirebaseDatabase.instance
-              .ref('devices/$binId/current_bin_status/status/last_update')
-              .set(formattedTime);
-          
-          setState(() {
-            _fillLevel = newFillLevel;
-            _lastUpdate = formattedTime;
-          });
-        } else {
-          setState(() {
-            if (newFillLevel != null) _fillLevel = newFillLevel;
-            if (currentLastUpdate != null) _lastUpdate = currentLastUpdate;
-          });
-        }
-      }
-    });
+            if (newFillLevel != null &&
+                _fillLevel != null &&
+                newFillLevel != _fillLevel) {
+              // Changed fill level! Update Firebase with current mobile time.
+              final now = DateTime.now();
+              final formattedTime =
+                  '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+
+              FirebaseDatabase.instance
+                  .ref('devices/$binId/current_bin_status/status/last_update')
+                  .set(formattedTime);
+
+              setState(() {
+                _fillLevel = newFillLevel;
+                _lastUpdate = formattedTime;
+              });
+            } else {
+              setState(() {
+                if (newFillLevel != null) _fillLevel = newFillLevel;
+                if (currentLastUpdate != null) _lastUpdate = currentLastUpdate;
+              });
+            }
+          }
+        });
   }
 
   /// Lắng nghe khí Metan (ch4_ppm) từ Firebase
   void _listenMethane(String binId) {
     _methaneSub?.cancel();
-    
+
     setState(() {
       _liveMethane = null;
     });
@@ -204,23 +217,23 @@ class _ControlStationState extends State<ControlStation> {
         .ref('devices/$binId/current_bin_status/gas_sensor/methane/ch4_ppm')
         .onValue
         .listen((event) {
-      final data = event.snapshot.value;
-      if (mounted) {
-        setState(() {
-          if (data is num) {
-            _liveMethane = data.toDouble();
-          } else if (data is String) {
-            _liveMethane = double.tryParse(data);
+          final data = event.snapshot.value;
+          if (mounted) {
+            setState(() {
+              if (data is num) {
+                _liveMethane = data.toDouble();
+              } else if (data is String) {
+                _liveMethane = double.tryParse(data);
+              }
+            });
           }
         });
-      }
-    });
   }
 
   /// Lắng nghe ảnh camera từ Firebase
   void _listenCameraData(String binId) {
     _cameraDataSub?.cancel();
-    
+
     // Clear the previous bin's image
     setState(() {
       _latestJpegBase64 = null;
@@ -230,49 +243,50 @@ class _ControlStationState extends State<ControlStation> {
         .ref('devices/$binId/current_bin_status/camera/latest_jpeg')
         .onValue
         .listen((event) async {
-      final data = event.snapshot.value;
-      if (mounted) {
-        setState(() {
-          if (data is String && data.isNotEmpty) {
-            _latestJpegBase64 = data;
-          } else {
-            _latestJpegBase64 = null;
-          }
-        });
-      }
-
-      // Logic ánh xạ sang camera_history
-      if (data is String && data.isNotEmpty) {
-        try {
-          final snap = await FirebaseDatabase.instance
-              .ref('camera_history/$binId')
-              .orderByChild('timestamp')
-              .limitToLast(1)
-              .get();
-
-          bool isNew = true;
-          if (snap.exists && snap.value is Map) {
-            final items = snap.value as Map;
-            final lastItem = items.values.first;
-            if (lastItem['image'] == data) {
-              isNew = false;
-            }
-          }
-
-          if (isNew) {
-            await FirebaseDatabase.instance
-                .ref('camera_history/$binId')
-                .push()
-                .set({
-              'image': data,
-              'timestamp': DateTime.now().millisecondsSinceEpoch,
+          final data = event.snapshot.value;
+          if (mounted) {
+            setState(() {
+              if (data is String && data.isNotEmpty) {
+                _latestJpegBase64 = data;
+              } else {
+                _latestJpegBase64 = null;
+              }
             });
           }
-        } catch (e) {
-          debugPrint('Lỗi khi lưu lịch sử camera: $e');
-        }
-      }
-    });
+
+          // Logic ánh xạ sang camera_history
+          if (data is String && data.isNotEmpty) {
+            try {
+              final snap =
+                  await FirebaseDatabase.instance
+                      .ref('camera_history/$binId')
+                      .orderByChild('timestamp')
+                      .limitToLast(1)
+                      .get();
+
+              bool isNew = true;
+              if (snap.exists && snap.value is Map) {
+                final items = snap.value as Map;
+                final lastItem = items.values.first;
+                if (lastItem['image'] == data) {
+                  isNew = false;
+                }
+              }
+
+              if (isNew) {
+                await FirebaseDatabase.instance
+                    .ref('camera_history/$binId')
+                    .push()
+                    .set({
+                      'image': data,
+                      'timestamp': DateTime.now().millisecondsSinceEpoch,
+                    });
+              }
+            } catch (e) {
+              debugPrint('Lỗi khi lưu lịch sử camera: $e');
+            }
+          }
+        });
   }
 
   List<BinData> get _bins =>
@@ -436,7 +450,10 @@ class _ControlStationState extends State<ControlStation> {
                                   onTap: () {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
-                                        builder: (_) => CameraHistoryScreen(binId: selectedBin),
+                                        builder:
+                                            (_) => CameraHistoryScreen(
+                                              binId: selectedBin,
+                                            ),
                                       ),
                                     );
                                   },
@@ -482,22 +499,33 @@ class _ControlStationState extends State<ControlStation> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                filter: ImageFilter.blur(
+                                  sigmaX: 10,
+                                  sigmaY: 10,
+                                ),
                                 child: Material(
                                   color: Colors.white.withOpacity(0.2),
                                   child: InkWell(
-                                    onTap: _captureRequest
-                                        ? null
-                                        : () {
-                                            _requestCapture(selectedBin);
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text('Đang gửi yêu cầu chụp hình $selectedBin...'),
-                                                behavior: SnackBarBehavior.floating,
-                                                duration: const Duration(seconds: 2),
-                                              ),
-                                            );
-                                          },
+                                    onTap:
+                                        _captureRequest
+                                            ? null
+                                            : () {
+                                              _requestCapture(selectedBin);
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'Đang gửi yêu cầu chụp hình $selectedBin...',
+                                                  ),
+                                                  behavior:
+                                                      SnackBarBehavior.floating,
+                                                  duration: const Duration(
+                                                    seconds: 2,
+                                                  ),
+                                                ),
+                                              );
+                                            },
                                     borderRadius: BorderRadius.circular(10),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
@@ -507,9 +535,14 @@ class _ControlStationState extends State<ControlStation> {
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(
-                                          color: Colors.white.withOpacity(_captureRequest ? 0.1 : 0.3),
+                                          color: Colors.white.withOpacity(
+                                            _captureRequest ? 0.1 : 0.3,
+                                          ),
                                         ),
-                                        color: _captureRequest ? Colors.black.withOpacity(0.3) : null,
+                                        color:
+                                            _captureRequest
+                                                ? Colors.black.withOpacity(0.3)
+                                                : null,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -520,9 +553,14 @@ class _ControlStationState extends State<ControlStation> {
                                               height: 16,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2,
-                                                valueColor: AlwaysStoppedAnimation<Color>(
-                                                  cs.onSurface.withOpacity(0.6),
-                                                ),
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(
+                                                      cs.onSurface.withOpacity(
+                                                        0.6,
+                                                      ),
+                                                    ),
                                               ),
                                             )
                                           else
@@ -533,11 +571,15 @@ class _ControlStationState extends State<ControlStation> {
                                             ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            _captureRequest ? 'Đang Chụp...' : 'Chụp Hình',
+                                            _captureRequest
+                                                ? 'Đang Chụp...'
+                                                : 'Chụp Hình',
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w500,
-                                              color: cs.onSurface.withOpacity(_captureRequest ? 0.6 : 1.0),
+                                              color: cs.onSurface.withOpacity(
+                                                _captureRequest ? 0.6 : 1.0,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -593,7 +635,8 @@ class _ControlStationState extends State<ControlStation> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isMobileEnv = constraints.maxWidth < 500;
-            final isTabletEnv = constraints.maxWidth >= 500 && constraints.maxWidth < 900;
+            final isTabletEnv =
+                constraints.maxWidth >= 500 && constraints.maxWidth < 900;
             final spacing = isMobileEnv ? 10.0 : 16.0;
 
             Widget buildRow(List<Widget> rowCards) {
@@ -666,12 +709,13 @@ class _ControlStationState extends State<ControlStation> {
 
             // Build rows based on screen width
             List<Widget> rows = [];
-            int itemsPerRow = isMobileEnv ? 2 : (isTabletEnv ? 3 : cards.length);
-            
+            int itemsPerRow =
+                isMobileEnv ? 2 : (isTabletEnv ? 3 : cards.length);
+
             for (int i = 0; i < cards.length; i += itemsPerRow) {
               int end = i + itemsPerRow;
               if (end > cards.length) end = cards.length;
-              
+
               List<Widget> rowCards = cards.sublist(i, end);
               rows.add(buildRow(rowCards));
               if (end < cards.length) {
@@ -1098,7 +1142,11 @@ class _ControlStationState extends State<ControlStation> {
           if (_lastUpdate != null)
             Row(
               children: [
-                Icon(Icons.access_time, size: 16, color: cs.onSurface.withOpacity(0.5)),
+                Icon(
+                  Icons.access_time,
+                  size: 16,
+                  color: cs.onSurface.withOpacity(0.5),
+                ),
                 const SizedBox(width: 4),
                 Text(
                   _lastUpdate!,
@@ -1144,82 +1192,132 @@ class _ControlStationState extends State<ControlStation> {
     final points = <ChartPoint>[];
     final now = DateTime.now();
 
-    if (timeRange == 'Day') {
+    if (timeRange == 'Today' || timeRange == 'Day') {
       // 24 điểm cho ngày hôm nay (00:00 -> 23:00)
       for (int i = 0; i <= 23; i++) {
         // Lọc dữ liệu trong ngày hôm nay và thuộc giờ i
-        final hourData = _methaneHistory.where((e) => 
-            e['day'] == now.day && 
-            e['month'] == now.month && 
-            e['year'] == now.year && 
-            e['hour'] == i);
+        final hourData = _methaneHistory.where(
+          (e) =>
+              e['day'] == now.day &&
+              e['month'] == now.month &&
+              e['year'] == now.year &&
+              e['hour'] == i,
+        );
+
+        double avg = 0;
+        if (hourData.isNotEmpty) {
+          avg =
+              hourData
+                  .map((e) => e['ch4_ppm'] as double)
+                  .reduce((a, b) => a + b) /
+              hourData.length;
+        }
+
+        points.add(
+          ChartPoint(
+            time: '${i.toString().padLeft(2, '0')}:00',
+            temp: bin.temp,
+            co2: bin.co2,
+            metan: (avg * 100000).roundToDouble() / 100000,
+          ),
+        );
+      }
+    } else if (timeRange == '24h') {
+      // 24 điểm tính từ giờ hiện tại lùi về 24h
+      for (int i = 23; i >= 0; i--) {
+        final targetTime = now.subtract(Duration(hours: i));
+        
+        final hourData = _methaneHistory.where(
+          (e) => 
+              e['day'] == targetTime.day && 
+              e['month'] == targetTime.month && 
+              e['year'] == targetTime.year && 
+              e['hour'] == targetTime.hour,
+        );
         
         double avg = 0;
         if (hourData.isNotEmpty) {
-          avg = hourData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / hourData.length;
+          avg = hourData
+                  .map((e) => e['ch4_ppm'] as double)
+                  .reduce((a, b) => a + b) /
+              hourData.length;
         }
 
-        points.add(ChartPoint(
-          time: '${i.toString().padLeft(2, '0')}:00',
-          temp: bin.temp,
-          co2: bin.co2,
-          metan: avg,
-        ));
+        points.add(
+          ChartPoint(
+            time: '${targetTime.hour.toString().padLeft(2, '0')}:00',
+            temp: bin.temp,
+            co2: bin.co2,
+            metan: (avg * 100000).roundToDouble() / 100000,
+          ),
+        );
       }
     } else if (timeRange == 'Week') {
       // 7 ngày của tuần hiện tại (Thứ 2 -> Chủ nhật)
       // Trong Dart, now.weekday trả về 1 (Thứ 2) -> 7 (Chủ nhật)
       final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-      
+
       final weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-      
+
       for (int i = 0; i < 7; i++) {
         final currentDay = startOfWeek.add(Duration(days: i));
-        
-        final dayData = _methaneHistory.where((e) => 
-            e['day'] == currentDay.day && 
-            e['month'] == currentDay.month && 
-            e['year'] == currentDay.year);
-            
+
+        final dayData = _methaneHistory.where(
+          (e) =>
+              e['day'] == currentDay.day &&
+              e['month'] == currentDay.month &&
+              e['year'] == currentDay.year,
+        );
+
         double avg = 0;
         if (dayData.isNotEmpty) {
-          avg = dayData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / dayData.length;
+          avg =
+              dayData
+                  .map((e) => e['ch4_ppm'] as double)
+                  .reduce((a, b) => a + b) /
+              dayData.length;
         }
-        
-        points.add(ChartPoint(
-          time: weekDays[i],
-          temp: bin.temp,
-          co2: bin.co2,
-          metan: avg,
-        ));
+
+        points.add(
+          ChartPoint(
+            time: weekDays[i],
+            temp: bin.temp,
+            co2: bin.co2,
+            metan: (avg * 100000).roundToDouble() / 100000,
+          ),
+        );
       }
     } else {
-      // Month: 4 tuần gần nhất
+      // Month: 4 tuần của tháng hiện tại
       final timeSlots = ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'];
       for (int i = 0; i < 4; i++) {
-        // Tính lùi: Tuần 4 là 7 ngày gần nhất, Tuần 3 là 7 ngày trước đó...
-        final startDaysAgo = (3 - i) * 7 + 7;
-        final endDaysAgo = (3 - i) * 7;
-        
-        final startDate = DateTime(now.year, now.month, now.day).subtract(Duration(days: startDaysAgo - 1));
-        final endDate = DateTime(now.year, now.month, now.day, 23, 59, 59).subtract(Duration(days: endDaysAgo));
-        
+        final startDay = i * 7 + 1; // 1, 8, 15, 22
+        final endDay = i == 3 ? 31 : startDay + 6; // 7, 14, 21, 31
+
         final weekData = _methaneHistory.where((e) {
-          final time = DateTime.fromMillisecondsSinceEpoch((e['timestamp'] as num).toInt());
-          return time.isAfter(startDate) && time.isBefore(endDate);
+          return e['year'] == now.year &&
+              e['month'] == now.month &&
+              e['day'] >= startDay &&
+              e['day'] <= endDay;
         });
 
         double avg = 0;
         if (weekData.isNotEmpty) {
-          avg = weekData.map((e) => e['ch4_ppm'] as double).reduce((a, b) => a + b) / weekData.length;
+          avg =
+              weekData
+                  .map((e) => e['ch4_ppm'] as double)
+                  .reduce((a, b) => a + b) /
+              weekData.length;
         }
 
-        points.add(ChartPoint(
-          time: timeSlots[i],
-          temp: bin.temp,
-          co2: bin.co2,
-          metan: avg,
-        ));
+        points.add(
+          ChartPoint(
+            time: timeSlots[i],
+            temp: bin.temp,
+            co2: bin.co2,
+            metan: (avg * 100000).roundToDouble() / 100000,
+          ),
+        );
       }
     }
     return points;
@@ -1253,7 +1351,7 @@ class _ControlStationState extends State<ControlStation> {
     if (chartData.isNotEmpty) {
       maxMetan = chartData.map((e) => e.metan).reduce((a, b) => a > b ? a : b);
     }
-    
+
     double chartMaxY;
     if (maxMetan <= 1) {
       chartMaxY = maxMetan == 0 ? 1.0 : maxMetan * 1.5;
@@ -1287,14 +1385,18 @@ class _ControlStationState extends State<ControlStation> {
           children: [
             Text(
               'Biểu đồ theo: ',
-              style: TextStyle(fontSize: 13, color: cs.onSurface.withOpacity(0.7)),
+              style: TextStyle(
+                fontSize: 13,
+                color: cs.onSurface.withOpacity(0.7),
+              ),
             ),
             const SizedBox(width: 8),
             SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'Day', label: Text('Ngày')),
-                ButtonSegment(value: 'Week', label: Text('Tuần')),
-                ButtonSegment(value: 'Month', label: Text('Tháng')),
+                ButtonSegment(value: 'Today', label: Text('Hôm nay')),
+                ButtonSegment(value: '24h', label: Text('24h qua')),
+                // ButtonSegment(value: 'Week', label: Text('Tuần')),
+                // ButtonSegment(value: 'Month', label: Text('Tháng')),
               ],
               selected: {_chartTimeRange},
               onSelectionChanged: (Set<String> newSelection) {
@@ -1320,10 +1422,8 @@ class _ControlStationState extends State<ControlStation> {
         children: [
           buildTimeToggle(),
           ...charts.map(
-            (c) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: c,
-            ),
+            (c) =>
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
           ),
         ],
       );
@@ -1423,7 +1523,9 @@ class _ControlStationState extends State<ControlStation> {
                         return Text(
                           value % 1 == 0
                               ? value.toInt().toString()
-                              : value.toStringAsFixed(maxY <= 1 ? 3 : (maxY <= 10 ? 2 : 1)),
+                              : value.toStringAsFixed(
+                                maxY <= 1 ? 3 : (maxY <= 10 ? 2 : 1),
+                              ),
                           style: TextStyle(
                             color: cs.onSurface.withValues(alpha: 0.5),
                             fontSize: 9,
@@ -1442,7 +1544,7 @@ class _ControlStationState extends State<ControlStation> {
                         if (index < 0 || index >= chartData.length) {
                           return const SizedBox();
                         }
-                        
+
                         // Tránh chồng chéo label
                         if (chartData.length > 7) {
                           // Tab ngày (24 điểm): hiện cách nhau 4 tiếng (0, 4, 8, 12, 16, 20)
@@ -1540,11 +1642,7 @@ class _ControlStationState extends State<ControlStation> {
         ),
         clipBehavior: Clip.hardEdge,
         child: SizedBox.expand(
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-          ),
+          child: Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true),
         ),
       );
     } catch (e) {
